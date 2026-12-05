@@ -6,6 +6,8 @@ import SalaryReport from "@/models/hr/SalaryReport";
 import DeductionWaiverRequest from "@/models/employees/DeductionWaiverRequest";
 import Attendance from "@/models/employees/Attendance";
 import LeaveApplication from "@/models/employees/LeaveApplication";
+import Holiday from "@/models/Holiday";
+import { toDateStr } from "@/utils/payroll/generateSalaryForMonth";
 import { getEmployeeFromToken } from "@/utils/auth";
 
 export default async function handler(req, res) {
@@ -43,7 +45,7 @@ export default async function handler(req, res) {
   const monthStart = new Date(year, month, 1);
   const monthEnd   = new Date(year, month + 1, 1);
 
-  const [attendanceRecords, leaveApplications] = await Promise.all([
+  const [attendanceRecords, leaveApplications, holidays] = await Promise.all([
     Attendance.find({
       employee: { $in: empIds },
       date: { $gte: dateFrom, $lte: dateTo },
@@ -54,7 +56,24 @@ export default async function handler(req, res) {
       startDate: { $lt: monthEnd },
       endDate:   { $gte: monthStart },
     }).select("employee leaveType startDate endDate status isPaid policyFlags").lean(),
+    // Same query the salary engine uses — public holidays are never absences
+    Holiday.find({
+      isActive: true,
+      type: "public",
+      startDate: { $lt: monthEnd },
+      endDate:   { $gte: monthStart },
+    }).lean(),
   ]);
+
+  const holidayDates = [];
+  holidays.forEach(h => {
+    const end = new Date(Math.min(new Date(h.endDate), new Date(monthEnd - 1)));
+    const cur = new Date(Math.max(new Date(h.startDate), monthStart));
+    while (cur <= end) {
+      holidayDates.push(toDateStr(cur));
+      cur.setDate(cur.getDate() + 1);
+    }
+  });
 
   // Group attendance by employee ID
   const attByEmp = {};
@@ -95,5 +114,5 @@ export default async function handler(req, res) {
     ),
   }));
 
-  return res.json({ success: true, reports: reportsWithDetail, waivers });
+  return res.json({ success: true, reports: reportsWithDetail, waivers, holidayDates });
 }

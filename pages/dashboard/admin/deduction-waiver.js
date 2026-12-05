@@ -55,7 +55,7 @@ function fmtMins(ms) {
 
 // Compute approximate absent dates: Mon–Sat working days with no attendance record,
 // never before the employee's joining date
-function getAbsentDates(attendanceRecords, month, year, joinDateStr, leaveDateMap = {}) {
+function getAbsentDates(attendanceRecords, month, year, joinDateStr, leaveDateMap = {}, holidayDates = []) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -67,6 +67,7 @@ function getAbsentDates(attendanceRecords, month, year, joinDateStr, leaveDateMa
     if (dateObj.getDay() === 0) continue; // Sunday
     const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
     if (joinDateStr && dateStr < joinDateStr) continue; // before employment started
+    if (holidayDates.includes(dateStr)) continue; // public holiday = paid, never absent
     // An approved leave day is accounted for under the leave lines, not as an absence
     if (leaveDateMap[dateStr]?.status === "Approved") continue;
     if (!presentDates.has(dateStr)) absentDates.push(dateStr);
@@ -96,6 +97,7 @@ export default function AdminDeductionWaiver() {
   const [year,         setYear]         = useState(today.getFullYear());
   const [reports,      setReports]      = useState([]);
   const [waivers,      setWaivers]      = useState([]);
+  const [holidayDates, setHolidayDates] = useState([]);
   const [loading,      setLoading]      = useState(true);
   const [processing,   setProcessing]   = useState(null);
   const [overrideModal,setOverrideModal]= useState(null);
@@ -120,6 +122,7 @@ export default function AdminDeductionWaiver() {
       if (data.success) {
         setReports(data.reports || []);
         setWaivers(data.waivers || []);
+        setHolidayDates(data.holidayDates || []);
       } else toast.error("Failed to load data");
     } catch { toast.error("Network error"); }
     finally { setLoading(false); }
@@ -385,7 +388,7 @@ export default function AdminDeductionWaiver() {
                   const joinDateStr  = r.employee?.professional?.dateOfJoining
                     ? toDateStr(r.employee.professional.dateOfJoining)
                     : null;
-                  const absentDates  = getAbsentDates(attRecords, month, year, joinDateStr, leaveDateMap);
+                  const absentDates  = getAbsentDates(attRecords, month, year, joinDateStr, leaveDateMap, holidayDates);
                   const halfDayDates = getHalfDayDates(attRecords);
                   // Approved leave days the engine charged as unpaid. A Sunday caught
                   // inside a sandwich leave is charged too, so it is listed as well —
@@ -545,7 +548,7 @@ export default function AdminDeductionWaiver() {
                                           </div>
                                         );
                                       })}
-                                      <p className="dw-detail-note">* Excludes Sundays; may include holidays</p>
+                                      <p className="dw-detail-note">* Excludes Sundays and public holidays</p>
                                     </div>
                                   )}
 
