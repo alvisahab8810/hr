@@ -2,6 +2,7 @@ import dbConnect from "@/utils/dbConnect";
 import LeaveBalance from "@/models/employees/LeaveBalance";
 import LeaveApplication from "@/models/employees/LeaveApplication";
 import { getEmployeeFromReq } from "@/utils/employees/getEmployeeFromReq";
+import { getProrataTotals } from "@/utils/employees/prorataLeave";
 
 export default async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).end();
@@ -21,9 +22,12 @@ export default async function handler(req, res) {
     // Get leave totals (allocation) from balance record — fall back to policy defaults
     const balanceDoc = await LeaveBalance.findOne({ employee: employee._id, year: fyYear });
 
+    // Mid-year joiners get a pro-rata share of CL/SL
+    const prorata = getProrataTotals(employee.professional?.dateOfJoining, fyYear);
+
     const totals = {
-      casual: balanceDoc?.casual?.total ?? 20,
-      sick:   balanceDoc?.sick?.total   ?? 10,
+      casual: prorata.casual,
+      sick:   prorata.sick,
       earned: balanceDoc?.earned?.total ?? 20,
     };
 

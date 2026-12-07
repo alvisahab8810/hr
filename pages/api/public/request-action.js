@@ -11,6 +11,7 @@ import dbConnect from "@/utils/dbConnect";
 import Overtime from "@/models/employees/Overtime";
 import LeaveApplication from "@/models/employees/LeaveApplication";
 import LeaveBalance from "@/models/employees/LeaveBalance";
+import { getFyYear, prorataBalanceFields } from "@/utils/employees/prorataLeave";
 import Reimbursement from "@/models/employees/Reimbursement";
 import SalaryReport from "@/models/hr/SalaryReport";
 import { verifyActionToken } from "@/utils/email/actionToken";
@@ -37,7 +38,7 @@ async function loadValidRecord(type, id, token) {
   const Model = MODELS[type];
   const record = await Model.findById(id).populate(
     "employee",
-    "email personal firstName lastName"
+    "email personal firstName lastName professional.dateOfJoining"
   );
   if (!record) return { error: "not_found" };
   if (!record.emailActionToken || record.emailActionToken !== token) {
@@ -112,7 +113,11 @@ async function handleLeave(leave, action, remark) {
     const year = new Date(leave.startDate).getFullYear();
     let balance = await LeaveBalance.findOne({ employee: leave.employee._id, year });
     if (!balance) {
-      balance = await LeaveBalance.create({ employee: leave.employee._id, year });
+      balance = await LeaveBalance.create({
+        employee: leave.employee._id,
+        year,
+        ...prorataBalanceFields(emp.professional?.dateOfJoining, getFyYear(leave.startDate)),
+      });
     }
 
     if (leave.leaveType === "Sick Leave") {

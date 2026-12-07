@@ -182,6 +182,7 @@ import dbConnect from "@/utils/dbConnect";
 import LeaveApplication from "@/models/employees/LeaveApplication";
 import LeaveBalance from "@/models/employees/LeaveBalance";
 import { getEmployeeFromReq } from "@/utils/employees/getEmployeeFromReq";
+import { prorataBalanceFields } from "@/utils/employees/prorataLeave";
 import { signActionToken } from "@/utils/email/actionToken";
 import multer from "multer";
 import path from "path";
@@ -349,6 +350,7 @@ router.post(async (req, res) => {
       balance = await LeaveBalance.create({
         employee: employee._id,
         year: fyYear,
+        ...prorataBalanceFields(employee.professional?.dateOfJoining, fyYear),
       });
     }
 

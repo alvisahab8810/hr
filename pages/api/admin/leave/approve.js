@@ -109,6 +109,7 @@ import LeaveBalance from "@/models/employees/LeaveBalance";
 import { getEmployeeFromToken } from "@/utils/auth";
 import { getAdminUserPayload } from "@/utils/admin/adminAuthGuard";
 import { logAdminActivity } from "@/utils/tasks/logAdminActivity";
+import { getFyYear, prorataBalanceFields } from "@/utils/employees/prorataLeave";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).end();
@@ -166,6 +167,7 @@ export default async function handler(req, res) {
       balance = await LeaveBalance.create({
         employee: leave.employee,
         year,
+        ...prorataBalanceFields(leave.employee?.professional?.dateOfJoining, getFyYear(leave.startDate)),
       });
     }
 
