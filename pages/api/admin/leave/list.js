@@ -37,6 +37,7 @@
 import dbConnect from "@/utils/dbConnect";
 import LeaveApplication from "@/models/employees/LeaveApplication";
 import { getEmployeeFromToken } from "@/utils/auth";
+import { getLiveBalance } from "@/utils/employees/prorataLeave";
 
 export default async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).end();
@@ -64,10 +65,21 @@ export default async function handler(req, res) {
     })
       .populate({
         path: "employee",
-        select: "firstName lastName personal",
+        select: "firstName lastName personal professional.dateOfJoining",
       })
       .sort({ createdAt: -1 })
       .lean();
+
+    // Attach each employee's live CL/SL balance (FY of the selected month)
+    const refDate = new Date(year, month - 1, 15);
+    const balCache = {};
+    for (const l of leaves) {
+      const emp = l.employee;
+      if (!emp?._id) continue;
+      const k = String(emp._id);
+      if (!balCache[k]) balCache[k] = await getLiveBalance(emp._id, emp.professional?.dateOfJoining, refDate);
+      l.balance = balCache[k];
+    }
 
     return res.json({
       success: true,

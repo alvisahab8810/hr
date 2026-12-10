@@ -45,7 +45,7 @@ export default async function handler(req, res) {
       if (leave.leaveType === "Casual Leave") used.casual += days;
       else if (leave.leaveType === "Sick Leave") used.sick += days;
       else if (leave.leaveType === "Earned Leave") used.earned += days;
-      else if (leave.leaveType === "Half Day") used.casual += days; // half day counts against casual
+      // Half Day never counts against CL/SL — 1st per month is free, extras are salary deductions
     }
 
     return res.json({

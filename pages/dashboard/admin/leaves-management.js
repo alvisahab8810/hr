@@ -566,8 +566,17 @@ export default function LeaveManagement() {
                                 ? <img src={leave.employee.personal.avatar} alt="" className="lv-avatar" style={{ objectFit:"cover" }} />
                                 : <div className="lv-avatar">{leave.employee?.firstName?.[0]}{leave.employee?.lastName?.[0]}</div>
                               }
-                              <span className="lv-emp-name">{leave.employee?.firstName}{" "}
-                              {leave.employee?.lastName}</span>
+                              <div>
+                                <span className="lv-emp-name">{leave.employee?.firstName}{" "}
+                                {leave.employee?.lastName}</span>
+                                {leave.balance && (
+                                  <div style={{ fontSize: 11.5, color: "#64748B", marginTop: 3, whiteSpace: "nowrap" }}>
+                                    <span style={{ color: leave.balance.casual.left > 0 ? "#2563EB" : "#DC2626" }}>CL {leave.balance.casual.left}/{leave.balance.casual.total} left</span>
+                                    {" · "}
+                                    <span style={{ color: leave.balance.sick.left > 0 ? "#16A34A" : "#DC2626" }}>SL {leave.balance.sick.left}/{leave.balance.sick.total} left</span>
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           </td>
 

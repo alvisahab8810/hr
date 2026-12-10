@@ -41,6 +41,10 @@ export default async function handler(req, res) {
     for (const f of ALLOWED_FIELDS) {
       if (req.body[f] !== undefined) update[f] = req.body[f];
     }
+    // Never blank out a script that was already submitted for Stage 1
+    if (update.description !== undefined && !String(update.description).trim() && existing.description?.trim() && existing.stages?.[0]?.done) {
+      delete update.description;
+    }
 
     const task = await Task.findByIdAndUpdate(id, { $set: update }, { new: true })
       .populate("brandId", "name color slug")

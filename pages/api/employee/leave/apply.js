@@ -182,7 +182,7 @@ import dbConnect from "@/utils/dbConnect";
 import LeaveApplication from "@/models/employees/LeaveApplication";
 import LeaveBalance from "@/models/employees/LeaveBalance";
 import { getEmployeeFromReq } from "@/utils/employees/getEmployeeFromReq";
-import { prorataBalanceFields } from "@/utils/employees/prorataLeave";
+import { prorataBalanceFields, getLiveBalance } from "@/utils/employees/prorataLeave";
 import { signActionToken } from "@/utils/email/actionToken";
 import multer from "multer";
 import path from "path";
@@ -389,14 +389,26 @@ router.post(async (req, res) => {
 
     /* ================= BALANCE CHECK ================= */
 
-    if (
-      leaveType === "Sick Leave" &&
-      balance.sick.used + totalDays > balance.sick.total
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Insufficient sick leave balance",
-      });
+    // CL/SL: block if (approved + already-pending + this request) exceeds the FY quota
+    if ((leaveType === "Casual Leave" || leaveType === "Sick Leave") && status !== "Draft") {
+      const live = await getLiveBalance(employee._id, employee.professional?.dateOfJoining, s);
+      const pendingAgg = await LeaveApplication.aggregate([
+        { $match: { employee: employee._id, leaveType, status: "Pending",
+                    startDate: { $gte: new Date(fyYear, 3, 1), $lte: new Date(fyYear + 1, 2, 31, 23, 59, 59) } } },
+        { $group: { _id: null, days: { $sum: "$totalDays" } } },
+      ]);
+      const pendingDays = pendingAgg[0]?.days || 0;
+      const b = leaveType === "Casual Leave" ? live.casual : live.sick;
+      const available = b.left - pendingDays;
+      if (totalDays > available) {
+        const label = leaveType === "Casual Leave" ? "casual" : "sick";
+        return res.status(400).json({
+          success: false,
+          message: available <= 0
+            ? `Your ${label} leave balance is exhausted${pendingDays ? ` (${pendingDays} day(s) already pending approval)` : ""}. You cannot apply for more ${label} leave.`
+            : `Insufficient ${label} leave balance — only ${available} day(s) available${pendingDays ? ` (${pendingDays} day(s) pending approval)` : ""}, but you requested ${totalDays}.`,
+        });
+      }
     }
 
     if (

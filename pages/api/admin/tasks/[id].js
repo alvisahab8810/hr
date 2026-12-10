@@ -77,6 +77,13 @@ export default async function handler(req, res) {
         delete updates.dueDate;
       }
 
+      // Stage 1 (Script/Concept) can't be approved without a script
+      const s1Approving = Array.isArray(updates.stages) && updates.stages[0]?.approved && !existing.stages?.[0]?.approved;
+      const scriptText  = updates.description !== undefined ? updates.description : existing.description;
+      if (existing.taskType === "production" && existing.stages?.length > 0 && s1Approving && !String(scriptText || "").replace(/<[^>]*>/g, "").trim()) {
+        return res.status(400).json({ success: false, message: "Script is required before approving Stage 1. Please add the script first." });
+      }
+
       // Track meaningful changes for activity log
       const changes = [];
 

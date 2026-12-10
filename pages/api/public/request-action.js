@@ -11,7 +11,7 @@ import dbConnect from "@/utils/dbConnect";
 import Overtime from "@/models/employees/Overtime";
 import LeaveApplication from "@/models/employees/LeaveApplication";
 import LeaveBalance from "@/models/employees/LeaveBalance";
-import { getFyYear, prorataBalanceFields } from "@/utils/employees/prorataLeave";
+import { getFyYear, prorataBalanceFields, getLiveBalance } from "@/utils/employees/prorataLeave";
 import Reimbursement from "@/models/employees/Reimbursement";
 import SalaryReport from "@/models/hr/SalaryReport";
 import { verifyActionToken } from "@/utils/email/actionToken";
@@ -120,14 +120,16 @@ async function handleLeave(leave, action, remark) {
       });
     }
 
+    // Check against the live balance (same as employee's Leaves page), not the stale counter
+    const live = await getLiveBalance(emp._id, emp.professional?.dateOfJoining, leave.startDate);
     if (leave.leaveType === "Sick Leave") {
-      if (balance.sick.used + leave.totalDays > balance.sick.total) {
+      if (leave.totalDays > live.sick.left) {
         return { error: "insufficient_balance" };
       }
       balance.sick.used += leave.totalDays;
     }
     if (leave.leaveType === "Earned Leave" || leave.leaveType === "Casual Leave") {
-      if (balance.earned.used + leave.totalDays > balance.earned.total) {
+      if (leave.leaveType === "Casual Leave" ? leave.totalDays > live.casual.left : balance.earned.used + leave.totalDays > balance.earned.total) {
         return { error: "insufficient_balance" };
       }
       balance.earned.used += leave.totalDays;

@@ -109,7 +109,7 @@ import LeaveBalance from "@/models/employees/LeaveBalance";
 import { getEmployeeFromToken } from "@/utils/auth";
 import { getAdminUserPayload } from "@/utils/admin/adminAuthGuard";
 import { logAdminActivity } from "@/utils/tasks/logAdminActivity";
-import { getFyYear, prorataBalanceFields } from "@/utils/employees/prorataLeave";
+import { getFyYear, prorataBalanceFields, getLiveBalance } from "@/utils/employees/prorataLeave";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).end();
@@ -173,8 +173,11 @@ export default async function handler(req, res) {
 
     /* ================= DEDUCT BALANCE ================= */
 
+    // Check against the live balance (same as employee's Leaves page), not the stale counter
+    const live = await getLiveBalance(leave.employee._id, leave.employee?.professional?.dateOfJoining, leave.startDate);
+
     if (leave.leaveType === "Sick Leave") {
-      if (balance.sick.used + leave.totalDays > balance.sick.total) {
+      if (leave.totalDays > live.sick.left) {
         return res.status(400).json({
           message: "Insufficient sick leave balance",
         });
@@ -192,7 +195,7 @@ export default async function handler(req, res) {
     }
 
     if (leave.leaveType === "Casual Leave") {
-      if (balance.earned.used + leave.totalDays > balance.earned.total) {
+      if (leave.totalDays > live.casual.left) {
         return res.status(400).json({
           message: "Insufficient casual leave balance",
         });

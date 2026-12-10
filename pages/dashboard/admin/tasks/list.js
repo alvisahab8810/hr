@@ -214,6 +214,25 @@ export default function TasksListPage() {
   const [filters, setFilters] = useState({ search: "", brandId: "", status: "", assignedTo: "", dateFrom: "", dateTo: "", priority: "", contentType: "", stage: "", sortOrder: "desc", overdue: false });
   const [hideCompleted, setHideCompleted] = useState(false);
 
+  // Keep tab/filters/page when opening a task and coming back (per browser tab session)
+  const [listStateRestored, setListStateRestored] = useState(false);
+  useEffect(() => {
+    try {
+      const s = JSON.parse(sessionStorage.getItem("adminTaskListState") || "null");
+      if (s) {
+        if (s.activeTab) setActiveTab(s.activeTab);
+        if (s.filters) setFilters(f => ({ ...f, ...s.filters }));
+        if (typeof s.hideCompleted === "boolean") setHideCompleted(s.hideCompleted);
+        if (s.page) setPage(s.page);
+      }
+    } catch {}
+    setListStateRestored(true);
+  }, []);
+  useEffect(() => {
+    if (!listStateRestored) return;
+    try { sessionStorage.setItem("adminTaskListState", JSON.stringify({ activeTab, filters, hideCompleted, page })); } catch {}
+  }, [listStateRestored, activeTab, filters, hideCompleted, page]);
+
   /* Create form state */
   const [showCreate,          setShowCreate]          = useState(false);
   const [createMode,          setCreateMode]          = useState("production");

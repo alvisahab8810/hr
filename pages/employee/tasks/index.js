@@ -708,6 +708,7 @@ function ContentEditorTab({ tasks, initialTask, onBack }) {
   const [submitting, setSubmitting] = useState(false);
   const [lastSaved,  setLastSaved]  = useState(null);
   const debounceRef = useRef(null);
+  const saveTaskRef = useRef(null);
   const taskIdx = scriptTasks.findIndex(t => t._id === task?._id);
 
   useEffect(() => {
@@ -767,6 +768,8 @@ function ContentEditorTab({ tasks, initialTask, onBack }) {
     setSaving(false);
   }
 
+  saveTaskRef.current = saveTask;
+
   async function submitForReview() {
     if (!task) return;
     const isProduction = task.taskType === "production" && (task.stages?.length > 0);
@@ -777,6 +780,8 @@ function ContentEditorTab({ tasks, initialTask, onBack }) {
     if (isProduction && s0?.done && !s0?.rejected) { toast.info("Already submitted — awaiting admin review."); return; }
     if (!isProduction && task.status === "review") { toast.info("Already submitted — awaiting admin review."); return; }
     if (task.status === "completed") return;
+    // Cancel any pending autosave so it can't overwrite the submitted script
+    if (debounceRef.current) { clearTimeout(debounceRef.current); debounceRef.current = null; }
     setSubmitting(true);
     try {
       // Step 1: Save content fields so admin can see script/caption/tags
@@ -817,7 +822,9 @@ function ContentEditorTab({ tasks, initialTask, onBack }) {
   function onScriptChange(v) {
     setScript(v);
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => saveTask(true), 3000);
+    // Call the LATEST saveTask via ref — the closure from this render still holds the
+    // pre-change script (e.g. "" before a paste), which wiped scripts right after submit.
+    debounceRef.current = setTimeout(() => saveTaskRef.current(true), 3000);
   }
 
   function addTag(e) {

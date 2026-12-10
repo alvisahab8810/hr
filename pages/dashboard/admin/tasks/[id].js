@@ -398,7 +398,7 @@ export default function TaskDetail() {
       });
       const data = await res.json();
       if (data.success) { toast.success("Task approved!"); fetchTask(); }
-      else toast.error("Failed");
+      else toast.error(data.message || "Failed");
     } catch { toast.error("Network error"); }
   };
 
@@ -427,7 +427,7 @@ export default function TaskDetail() {
         setRejectDeadline("");
         setRejectAssign("");
         fetchTask();
-      } else toast.error("Failed");
+      } else toast.error(data.message || "Failed");
     } catch { toast.error("Network error"); }
     finally { setSubmitting(false); }
   };
@@ -464,7 +464,7 @@ export default function TaskDetail() {
       });
       const data = await res.json();
       if (data.success) setTask((t) => ({ ...t, attachments: data.attachments }));
-      else toast.error("Failed");
+      else toast.error(data.message || "Failed");
     } catch { toast.error("Network error"); }
   };
 
@@ -478,7 +478,7 @@ export default function TaskDetail() {
       });
       const data = await res.json();
       if (data.success) { setTask((t) => ({ ...t, priority })); }
-      else toast.error("Failed");
+      else toast.error(data.message || "Failed");
     } catch { toast.error("Network error"); }
   };
 
