@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useTaskSync } from "@/utils/hooks/useTaskSync";
 import Head from "next/head";
 import Link from "next/link";
@@ -456,7 +456,10 @@ export default function TasksListPage() {
     finally { setSubmitting(false); }
   };
 
+  const fetchSeqRef = useRef(0);
   const fetchTasks = useCallback(async () => {
+    if (!listStateRestored) return; // wait for saved tab/filters
+    const seq = ++fetchSeqRef.current;
     setLoading(true);
     try {
       const q = new URLSearchParams({ page, limit: 25 });
@@ -481,11 +484,12 @@ export default function TasksListPage() {
 
       const res  = await fetch(`/api/admin/tasks?${q}`, { credentials: "include" });
       const data = await res.json();
+      if (seq !== fetchSeqRef.current) return; // stale response — ignore
       if (data.success) { setTasks(data.tasks || []); setPagination(data.pagination || {}); }
       else toast.error("Failed to load tasks");
-    } catch { toast.error("Network error"); }
-    finally { setLoading(false); }
-  }, [filters, hideCompleted, page, activeTab]);
+    } catch { if (seq === fetchSeqRef.current) toast.error("Network error"); }
+    finally { if (seq === fetchSeqRef.current) setLoading(false); }
+  }, [filters, hideCompleted, page, activeTab, listStateRestored]);
 
   useEffect(() => { fetchTasks(); }, [fetchTasks]);
 

@@ -3731,7 +3731,7 @@ function TaskViewModal({ task, onClose, onSubmit }) {
   );
 }
 
-function PortalTodayView({ emp, tasks, loading, empId }) {
+function PortalTodayView({ emp, tasks, loading, empId, isDM = false, empRole = "" }) {
   const [submitInfo,   setSubmitInfo]   = useState(null);
   const [nonSMMTask,   setNonSMMTask]   = useState(null);
   const [nonSMMSaving, setNonSMMSaving] = useState(false);
@@ -3765,24 +3765,44 @@ function PortalTodayView({ emp, tasks, loading, empId }) {
   }, []);
 
   const now      = new Date(); now.setHours(0,0,0,0);
-  // Use stage deadline when available (for production tasks), fall back to task dueDate
+  // Same rules as My Tasks: designer (S2) / editor (S3) / DM (S4) see THEIR stage's
+  // deadline, and a task stops being pending for them once their own stage is submitted.
+  const myStageIdx = isDM ? 3 : ({ design: 1, editor: 2 }[empRole] ?? -1);
+  function myStageDone(t) {
+    if (myStageIdx < 0 || t.taskType !== "production") return false;
+    const s = t.stages?.[myStageIdx];
+    return !!(s?.done && !s?.rejected);
+  }
   function effectiveDL(t) {
+    if (t.taskType === "production" && myStageIdx >= 0) {
+      if (isDM) { const d = t.stages?.[3]?.deadline || t.stages?.[2]?.deadline || t.dueDate; return d ? new Date(d) : null; }
+      if (t.stages?.[myStageIdx]?.deadline) return new Date(t.stages[myStageIdx].deadline);
+    }
     const sd = getStageDeadline(t);
     return sd || (t.dueDate ? new Date(t.dueDate) : null);
   }
-  const overdue  = localTasks.filter(t => { const d = effectiveDL(t); return d && isOverdue(d) && t.status !== "completed"; });
-  const dueToday = localTasks.filter(t => { const d = effectiveDL(t); return d && isDueToday(d) && t.status !== "completed"; });
+  function isFutureNomMonth(t) {
+    if (t.taskType !== "production" || !t.nomenclature) return false;
+    const m = t.nomenclature.match(/([a-z]{3})'(\d{2})$/);
+    const mi = m ? ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"].indexOf(m[1]) : -1;
+    if (mi < 0) return false;
+    const y = 2000 + parseInt(m[2], 10);
+    return y > now.getFullYear() || (y === now.getFullYear() && mi > now.getMonth());
+  }
+  const isPendingForMe = t => t.status !== "completed" && !myStageDone(t);
+  const overdue  = localTasks.filter(t => { const d = effectiveDL(t); return isPendingForMe(t) && !isFutureNomMonth(t) && d && isOverdue(d); });
+  const dueToday = localTasks.filter(t => { const d = effectiveDL(t); return isPendingForMe(t) && d && isDueToday(d); });
   const doneWeek = localTasks.filter(t => t.status === "completed" && new Date(t.updatedAt) >= new Date(Date.now() - 7*86400000));
-  const active   = localTasks.filter(t => t.status !== "completed");
+  const active   = localTasks.filter(isPendingForMe);
   const upcoming = localTasks.filter(t => {
-    if (t.status === "completed") return false;
+    if (!isPendingForMe(t)) return false;
     const d = effectiveDL(t);
     if (!d) return false;
     const dc = new Date(d); dc.setHours(0,0,0,0);
     const diff = Math.round((dc - now) / 86400000);
     return diff > 0 && diff <= 7;
   });
-  const grade      = calcGrade(filterTasksByMonth(localTasks, now.getMonth(), now.getFullYear()));
+  const grade      = calcGrade(filterTasksByMonth(localTasks, now.getMonth(), now.getFullYear(), empId), empId);
   const todayTasks = [...new Map([...overdue, ...dueToday].map(t => [t._id, t])).values()];
 
   return (
@@ -3795,7 +3815,7 @@ function PortalTodayView({ emp, tasks, loading, empId }) {
         <div style={{ fontSize:13, color:"rgba(255,255,255,.6)", marginTop:8, maxWidth:580, lineHeight:1.55 }}>
           You have <strong style={{ color:"#fff" }}>{localTasks.length} total task{localTasks.length!==1?"s":""}</strong>
           {overdue.length>0 && <> — <strong style={{ color:"#fca5a5" }}>{overdue.length} overdue</strong></>}
-          {todayTasks.length>0 && <>, <strong style={{ color:"#fbbf24" }}>{todayTasks.length} due today</strong></>}.
+          {dueToday.length>0 && <>, <strong style={{ color:"#fbbf24" }}>{dueToday.length} due today</strong></>}.
           {" "}Submit on time to lock in your grade.
         </div>
         <div className="ep-stats4">
@@ -4828,7 +4848,7 @@ function PortalHistoryView({ tasks, loading }) {
 }
 
 // ─── PORTAL GRADES VIEW ───────────────────────────────────────────────────────
-function PortalGradesView({ tasks, loading }) {
+function PortalGradesView({ tasks, loading, empId }) {
   const now = new Date();
   const [selMonth, setSelMonth] = useState(now.getMonth());
   const [selYear,  setSelYear]  = useState(now.getFullYear());
@@ -4866,11 +4886,11 @@ function PortalGradesView({ tasks, loading }) {
   }, [selMonth, selYear]);
 
   const monthTasks = tasks.filter(t => {
-    const dl = getStageDeadline(t) || (t.dueDate ? new Date(t.dueDate) : null);
+    const dl = getStageDeadline(t, empId) || (t.dueDate ? new Date(t.dueDate) : null);
     return dl && dl.getFullYear() === selYear && dl.getMonth() === selMonth;
   });
 
-  const grade = calcGrade(monthTasks);
+  const grade = calcGrade(monthTasks, empId);
 
   // Attendance points (0-5) and the combined Overall score — same formula as
   // the admin Team Performance page (utils/attendance/attendancePoints.js),
@@ -5136,8 +5156,8 @@ function PortalNotificationsView({ tasks, loading }) {
 // ─── PORTAL PERFORMANCE VIEW ──────────────────────────────────────────────────
 function PortalPerformanceView({ tasks, loading, emp }) {
   const now = new Date();
-  const monthTasks = filterTasksByMonth(tasks, now.getMonth(), now.getFullYear());
-  const grade = calcGrade(monthTasks);
+  const monthTasks = filterTasksByMonth(tasks, now.getMonth(), now.getFullYear(), emp?._id);
+  const grade = calcGrade(monthTasks, emp?._id);
 
   // Same-month status breakdown (for the "Task Breakdown" bars) — sourced from
   // the same month-filtered task set the grade is computed from, so the two
@@ -5676,7 +5696,7 @@ function DarkPortal() {
             <div className="ep-topbar-title">{TITLES[view] || "Dashboard"}</div>
           </div>
 
-          {view === "today"       && <PortalTodayView        emp={employee} tasks={tasks} loading={loading} empId={employee?._id} />}
+          {view === "today"       && <PortalTodayView        emp={employee} tasks={tasks} loading={loading} empId={employee?._id} isDM={isDM} empRole={empRole} />}
           {view === "tasks"       && (isContent
             ? <div className="ep-content"><MyTasksTab tasks={tasks} openInEditor={t => { prevViewRef.current = "tasks"; setEditorTask(t); setView("editor"); }} empId={employee?._id} /></div>
             : <PortalMyTasksView tasks={tasks} loading={loading} empId={employee?._id} isDM={isDM} empRole={empRole} />
@@ -5684,7 +5704,7 @@ function DarkPortal() {
           {view === "week"        && <PortalThisWeekView />}
           {view === "history"     && <PortalHistoryView       tasks={tasks} loading={loading} />}
           {view === "calendar"    && <PortalCalendarView />}
-          {view === "grades"      && <PortalGradesView        tasks={tasks} loading={loading} />}
+          {view === "grades"      && <PortalGradesView        tasks={tasks} loading={loading} empId={employee?._id} />}
           {view === "notifs"      && <PortalNotificationsView tasks={tasks} loading={loading} />}
           {view === "performance" && <PortalPerformanceView   tasks={tasks} loading={loading} emp={employee} />}
           {view === "profile"     && <PortalProfileView       emp={employee} empRole={empRole} loading={loading} />}

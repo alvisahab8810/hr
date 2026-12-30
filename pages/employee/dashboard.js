@@ -922,8 +922,8 @@ export default function EmployeeDashboard() {
                         <div className="spinner-border spinner-border-sm text-primary" role="status" />
                       ) : (() => {
                         const now = new Date();
-                        const g = calcGrade(filterTasksByMonth(tasks, now.getMonth(), now.getFullYear()));
-                        const onTimePct = g.completed > 0 ? Math.round((g.aCnt / g.completed) * 100) : 0;
+                        const g = calcGrade(filterTasksByMonth(tasks, now.getMonth(), now.getFullYear(), employee?._id), employee?._id);
+                        const onTimePct = g.rate;
                         const bg = g.color + "22";
                         return (
                           <>

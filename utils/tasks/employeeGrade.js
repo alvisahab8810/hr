@@ -27,7 +27,22 @@ export function isOverdue(d) {
 }
 
 // Returns the most relevant deadline for a task — stage deadline first for production tasks
-export function getStageDeadline(task) {
+// When empId is given, only the stages assigned to that employee are used
+// (designer → S2, editor → S3, etc.), so each person is graded on their own stage.
+function myStages(task, empId) {
+  if (!empId || task?.taskType !== "production" || !task.stages?.length) return [];
+  const id = String(empId);
+  return task.stages.filter(s => (s.assignedTo || []).some(a => String(a?._id || a) === id));
+}
+
+export function getStageDeadline(task, empId) {
+  const mine = myStages(task, empId);
+  if (mine.length) {
+    const open = mine.filter(s => s.deadline && !s.done).map(s => new Date(s.deadline));
+    if (open.length) return open.reduce((a, b) => a < b ? a : b);
+    const all = mine.map(s => s.deadline).filter(Boolean).map(x => new Date(x));
+    if (all.length) return all.reduce((a, b) => a > b ? a : b);
+  }
   if (task?.taskType === "production" && task.stages?.length) {
     const deadlines = task.stages
       .filter(s => s.deadline && !s.done)
@@ -41,14 +56,25 @@ export function getStageDeadline(task) {
 }
 
 // filterTasksByMonth — shared helper used by callers of calcGrade
-export function filterTasksByMonth(tasks, month, year) {
+export function filterTasksByMonth(tasks, month, year, empId) {
   return tasks.filter(t => {
-    const dl = getStageDeadline(t) || (t.dueDate ? new Date(t.dueDate) : null);
+    const dl = getStageDeadline(t, empId) || (t.dueDate ? new Date(t.dueDate) : null);
     return dl && dl.getFullYear() === year && dl.getMonth() === month;
   });
 }
 
-export function calcGrade(tasks) {
+// Next-month production work (nomenclature like "reel1 jan'27") is advance work —
+// not counted as overdue/incomplete until that month starts.
+function isFutureNomMonth(t) {
+  if (t?.taskType !== "production" || !t.nomenclature) return false;
+  const m = String(t.nomenclature).toLowerCase().match(/([a-z]{3})'(\d{2})$/);
+  const mi = m ? ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"].indexOf(m[1]) : -1;
+  if (mi < 0) return false;
+  const now = new Date(), y = 2000 + parseInt(m[2], 10);
+  return y > now.getFullYear() || (y === now.getFullYear() && mi > now.getMonth());
+}
+
+export function calcGrade(tasks, empId) {
   // Score each task 0-5 based on submission lateness vs deadline
   // 5=A(on time), 4=B(0-4h late), 3=C(4-12h late), 2=D(12-24h late), 1=F(24h+ late), 0=Incomplete
   // NOTE: callers are responsible for pre-filtering tasks to the desired month
@@ -59,12 +85,22 @@ export function calcGrade(tasks) {
   }
 
   const scores = tasks.map(t => {
-    const deadline = getStageDeadline(t) || (t.dueDate ? new Date(t.dueDate) : null);
+    const deadline = getStageDeadline(t, empId) || (t.dueDate ? new Date(t.dueDate) : null);
     if (!deadline) return null;
 
     // Get submission time: stage doneAt for production, else submittedAt
     let submittedAt = null;
-    if (t.taskType === "production" && t.stages?.length) {
+    const mine = myStages(t, empId);
+    if (mine.length) {
+      // Graded on own stage(s): latest doneAt; not done yet → treat as not submitted
+      const doneAts = mine.filter(s => s.doneAt && (s.done || s.approved)).map(s => new Date(s.doneAt));
+      if (doneAts.length === mine.length) {
+        submittedAt = doneAts.reduce((a, b) => a > b ? a : b);
+      } else {
+        if (isOverdue(deadline) && !isFutureNomMonth(t)) return 0;
+        return null;
+      }
+    } else if (t.taskType === "production" && t.stages?.length) {
       const doneStages = t.stages.filter(s => s.done || s.approved);
       const first = doneStages[0];
       if (first?.doneAt) submittedAt = new Date(first.doneAt);
@@ -105,7 +141,8 @@ export function calcGrade(tasks) {
   else if (rating >= 1.5) { letter = "D";  color = "#ef4444"; }
   else                    { letter = "F";  color = "#dc2626"; }
 
-  const rate = total > 0 ? Math.round(aCnt / total * 100) : 0;
+  // On-time % = on-time submissions out of tasks that were actually due/scored
+  const rate = scores.length > 0 ? Math.round(aCnt / scores.length * 100) : 0;
 
   return { letter, color, rating, rate, total, completed, incomplete, aCnt, bCnt, cCnt, dCnt, fCnt };
 }
