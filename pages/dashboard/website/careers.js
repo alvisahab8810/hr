@@ -7,7 +7,7 @@ import Head from "next/head";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
 import Dashnav from "@/components/Dashnav";
-import WebsiteLeftbar from "@/components/WebsiteLeftbar";
+import SmartLeftbar from "@/components/SmartLeftbar";
 import LeftbarMobile from "@/components/LeftbarMobile";
 
 const ROWS_PER_PAGE = 10;
@@ -112,6 +112,8 @@ export default function CareerResponses() {
       Mobile:             app.mobile,
       Portfolio:          app.portfolioLink || "—",
       "Applied Position": app.appliedPosition,
+      "Role Question":    app.roleQuestion || "—",
+      "Their Answer":     app.roleAnswer || "—",
       "Resume Link":      app.resumePath || "—",
       "Applied On":       new Date(app.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }),
     }));
@@ -139,7 +141,7 @@ export default function CareerResponses() {
       </Head>
 
       <div className="main-nav">
-        <WebsiteLeftbar /><LeftbarMobile /><Dashnav />
+        <SmartLeftbar /><LeftbarMobile /><Dashnav />
 
         <section className="content home">
           <div className="block-header">
@@ -261,16 +263,16 @@ export default function CareerResponses() {
                 <table className="cr-table" style={{ width: "100%", borderCollapse: "collapse", minWidth: 900 }}>
                   <thead>
                     <tr style={{ background: "#F8FAFC" }}>
-                      {["Name", "Email", "Phone", "Portfolio", "Applied For", "Resume", "Applied On"].map(h => (
+                      {["Name", "Email", "Phone", "Portfolio", "Applied For", "Role Answer", "Resume", "Applied On"].map(h => (
                         <th key={h} style={s.th}>{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
                     {loading ? (
-                      <tr><td colSpan={7} style={s.emptyCell}>Loading applications…</td></tr>
+                      <tr><td colSpan={8} style={s.emptyCell}>Loading applications…</td></tr>
                     ) : pageRows.length === 0 ? (
-                      <tr><td colSpan={7} style={s.emptyCell}>No applications found.</td></tr>
+                      <tr><td colSpan={8} style={s.emptyCell}>No applications found.</td></tr>
                     ) : pageRows.map(app => (
                       <tr key={app._id}>
                         <td style={{ ...s.td, fontWeight: 700, color: "#0F172A" }}>{app.name}</td>
@@ -291,6 +293,16 @@ export default function CareerResponses() {
                           }}>
                             {app.appliedPosition}
                           </span>
+                        </td>
+                        <td style={{ ...s.td, minWidth: 200, maxWidth: 320, whiteSpace: "normal", overflowWrap: "anywhere" }}>
+                          {app.roleAnswer ? (
+                            <>
+                              {app.roleQuestion && (
+                                <div style={{ fontSize: 11, fontWeight: 600, color: "#94A3B8", marginBottom: 2 }}>{app.roleQuestion}</div>
+                              )}
+                              {app.roleAnswer}
+                            </>
+                          ) : <span style={{ color: "#CBD5E1" }}>—</span>}
                         </td>
                         <td style={s.td}>
                           {app.resumePath ? (

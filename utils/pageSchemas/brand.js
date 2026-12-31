@@ -64,19 +64,19 @@ export default pageSchema([
           title: "Cheaper leads",
           body: "People who already know why you are worth choosing convert at a different rate. Same budget, lower cost per enquiry.",
           img: "/assets/others/img1.png",
-          href: "/our-services/paid-media-marketing",
+          href: "/paid-ads",
         },
         {
           title: "Higher prices",
           body: "When price is the first question, nothing else was given to decide on. Brand is what gives them something else.",
           img: "/assets/others/img2.png",
-          href: "/our-services/brand-identity-design",
+          href: "/case-study",
         },
         {
           title: "They come back",
           body: "Consistency across every touchpoint is what turns a buyer into someone who recommends you.",
           img: "/assets/others/img3.png",
-          href: "/our-work",
+          href: "/social-content",
         },
       ],
     },
@@ -102,6 +102,7 @@ export default pageSchema([
       ] },
       { k: "brands", n: "Row three — logos", t: "list", of: [
         { k: "img", n: "Tile", t: "img" },
+        { k: "href", n: "Link — opens on click (e.g. /case-study/colomoto). Empty = not clickable", t: "text" },
       ] },
     ],
     d: {
@@ -126,9 +127,17 @@ export default pageSchema([
         { tall: "", stackA: "/assets/others/the-work/second-slider/little2.png", stackB: "/assets/others/the-work/second-slider/little2.1.png" },
         { tall: "/assets/others/the-work/second-slider/tall2.png", stackA: "", stackB: "" },
       ],
-      brands: Array.from({ length: 9 }, (_, i) => ({
-        img: "/assets/others/the-work/brands/" + (i + 1) + ".png",
-      })),
+      brands: [
+        { img: "/assets/others/the-work/brands/1.png", href: "/case-study/champion-tutors" },
+        { img: "/assets/others/the-work/brands/2.png", href: "/case-study/colomoto" },
+        { img: "/assets/others/the-work/brands/3.png", href: "/case-study/tourwatchout" },
+        { img: "/assets/others/the-work/brands/4.png", href: "/case-study/episoul" },
+        { img: "/assets/others/the-work/brands/5.png", href: "" },
+        { img: "/assets/others/the-work/brands/6.png", href: "" },
+        { img: "/assets/others/the-work/brands/7.png", href: "" },
+        { img: "/assets/others/the-work/brands/8.png", href: "/case-study/one-prime-studios" },
+        { img: "/assets/others/the-work/brands/9.png", href: "" },
+      ],
     },
   },
 
@@ -198,34 +207,36 @@ export default pageSchema([
     },
   },
 
-  {
-    key: "havelook",
-    n: "Have a look at our work",
-    about: "The dark rail of case-study cards with two figures each.",
-    fields: [
-      { k: "headA", n: "Heading", t: "text" },
-      { k: "accent", n: "Heading — orange part", t: "text" },
-      { k: "cards", n: "Cards", t: "list", of: [
-        { k: "name", n: "Name", t: "text" },
-        { k: "img", n: "Image", t: "img" },
-        { k: "href", n: "Link", t: "text" },
-        { k: "statOneValue", n: "Figure one", t: "text" },
-        { k: "statOneLabel", n: "Figure one — what it is", t: "text" },
-        { k: "statTwoValue", n: "Figure two", t: "text" },
-        { k: "statTwoLabel", n: "Figure two — what it is", t: "text" },
-      ] },
-    ],
-    d: {
-      headA: "Brands",
-      accent: " we have built.",
-      cards: [
-        { name: "Tourwatchout", img: "/assets/images/our-work/1.webp", href: "/our-work/tourwatchout", statOneValue: "+245%", statOneLabel: "Engagement", statTwoValue: "20%", statTwoLabel: "Revenue growth" },
-        { name: "Ragee Makeup", img: "/assets/images/our-work/2.webp", href: "/our-work/ragee-makeup", statOneValue: "+245%", statOneLabel: "Engagement", statTwoValue: "20%", statTwoLabel: "Revenue growth" },
-        { name: "Colomoto", img: "/assets/images/our-work/3.webp", href: "/our-work/colomoto", statOneValue: "+245%", statOneLabel: "Engagement", statTwoValue: "20%", statTwoLabel: "Revenue growth" },
-        { name: "Sapphire Auditorium", img: "/assets/images/our-work/4.webp", href: "/our-work/sapphire-auditorium", statOneValue: "+245%", statOneLabel: "Engagement", statTwoValue: "20%", statTwoLabel: "Revenue growth" },
-      ],
-    },
-  },
+  // Parked: "Brands we have built." cards, not needed for now. To bring it back,
+  // uncomment here (both projects) and in components/brand/BrandBands.js.
+  // {
+  //   key: "havelook",
+  //   n: "Have a look at our work",
+  //   about: "The dark rail of case-study cards with two figures each.",
+  //   fields: [
+  //     { k: "headA", n: "Heading", t: "text" },
+  //     { k: "accent", n: "Heading — orange part", t: "text" },
+  //     { k: "cards", n: "Cards", t: "list", of: [
+  //       { k: "name", n: "Name", t: "text" },
+  //       { k: "img", n: "Image", t: "img" },
+  //       { k: "href", n: "Link", t: "text" },
+  //       { k: "statOneValue", n: "Figure one", t: "text" },
+  //       { k: "statOneLabel", n: "Figure one — what it is", t: "text" },
+  //       { k: "statTwoValue", n: "Figure two", t: "text" },
+  //       { k: "statTwoLabel", n: "Figure two — what it is", t: "text" },
+  //     ] },
+  //   ],
+  //   d: {
+  //     headA: "Brands",
+  //     accent: " we have built.",
+  //     cards: [
+  //       { name: "Tourwatchout", img: "/assets/images/our-work/1.webp", href: "/our-work/tourwatchout", statOneValue: "+245%", statOneLabel: "Engagement", statTwoValue: "20%", statTwoLabel: "Revenue growth" },
+  //       { name: "Ragee Makeup", img: "/assets/images/our-work/2.webp", href: "/our-work/ragee-makeup", statOneValue: "+245%", statOneLabel: "Engagement", statTwoValue: "20%", statTwoLabel: "Revenue growth" },
+  //       { name: "Colomoto", img: "/assets/images/our-work/3.webp", href: "/our-work/colomoto", statOneValue: "+245%", statOneLabel: "Engagement", statTwoValue: "20%", statTwoLabel: "Revenue growth" },
+  //       { name: "Sapphire Auditorium", img: "/assets/images/our-work/4.webp", href: "/our-work/sapphire-auditorium", statOneValue: "+245%", statOneLabel: "Engagement", statTwoValue: "20%", statTwoLabel: "Revenue growth" },
+  //     ],
+  //   },
+  // },
 
   {
     key: "whatwemake",

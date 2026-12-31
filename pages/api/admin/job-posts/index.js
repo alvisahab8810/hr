@@ -61,6 +61,12 @@ function richField(v) {
   return cleanListItems(html);
 }
 
+const line = (v) => String(v || "").trim();
+const toTasks = (v) =>
+  (Array.isArray(v) ? v : [])
+    .map((t) => ({ title: line(t?.title), text: line(t?.text) }))
+    .filter((t) => t.title || t.text);
+
 export function sanitizeBody(body) {
   return {
     title: String(body.title || "").trim(),
@@ -77,6 +83,22 @@ export function sanitizeBody(body) {
     requiredQualifications: richField(body.requiredQualifications),
     whatWeOffer: richField(body.whatWeOffer),
     howToApply: richField(body.howToApply),
+    salary: line(body.salary),
+    lead: line(body.lead),
+    uspTitle: line(body.uspTitle),
+    uspText: line(body.uspText),
+    portfolioLabel: line(body.portfolioLabel),
+    portfolioHint: line(body.portfolioHint),
+    roleQuestion: line(body.roleQuestion),
+    rolePlural: line(body.rolePlural),
+    statFigure: line(body.statFigure),
+    statLabel: line(body.statLabel),
+    statText: line(body.statText),
+    tasks: toTasks(body.tasks),
+    fitPoints: toLines(body.fitPoints),
+    notFitPoints: toLines(body.notFitPoints),
+    closingLine: line(body.closingLine),
+    teamPhoto: line(body.teamPhoto),
     status: body.status === "closed" ? "closed" : "open",
     order: Number.isFinite(Number(body.order)) ? Number(body.order) : 0,
   };

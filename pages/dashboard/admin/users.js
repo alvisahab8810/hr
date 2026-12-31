@@ -31,7 +31,7 @@ const PERMISSIONS = [
   { key: "websiteHome",  label: "Website Home",  icon: "bi-house-door-fill",    group: "Website hub" },
   { key: "careers",      label: "Careers",       icon: "bi-briefcase-fill"      },
   { key: "positions",    label: "Job Positions", icon: "bi-megaphone-fill"      },
-  { key: "pages",        label: "Landing Pages", icon: "bi-window-stack"        },
+  { key: "pages",        label: "Web Pages", icon: "bi-window-stack"        },
   { key: "faqs",         label: "FAQs",          icon: "bi-question-circle-fill" },
   { key: "caseStudies",  label: "Case Studies",  icon: "bi-trophy-fill"         },
   { key: "pageSeo",      label: "Pages SEO",     icon: "bi-search"              },

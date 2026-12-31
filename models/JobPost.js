@@ -31,6 +31,25 @@ const JobPostSchema = new mongoose.Schema(
     whatWeOffer: { type: mongoose.Schema.Types.Mixed, default: "" },
     howToApply: { type: String, default: "" },
 
+    // Short facts for the redesigned job page. All optional: an empty one is
+    // hidden on the page or filled from the long-form fields above.
+    salary: { type: String, default: "" },               // "Rs 3 to 5 LPA"
+    lead: { type: String, default: "" },                 // what they own, and the result
+    uspTitle: { type: String, default: "" },
+    uspText: { type: String, default: "" },
+    portfolioLabel: { type: String, default: "" },       // "Portfolio / LinkedIn / GitHub"
+    portfolioHint: { type: String, default: "" },
+    roleQuestion: { type: String, default: "" },         // the one question on the form
+    rolePlural: { type: String, default: "" },           // "Content Writers"
+    statFigure: { type: String, default: "" },
+    statLabel: { type: String, default: "" },
+    statText: { type: String, default: "" },
+    tasks: { type: [{ _id: false, title: String, text: String }], default: [] },
+    fitPoints: { type: [String], default: [] },
+    notFitPoints: { type: [String], default: [] },
+    closingLine: { type: String, default: "" },
+    teamPhoto: { type: String, default: "" },
+
     status: { type: String, enum: ["open", "closed"], default: "open" },
     order: { type: Number, default: 0 }, // lower = shown first on the website
   },

@@ -474,7 +474,7 @@ export default function CaseStudiesAdmin() {
       });
       const json = await res.json();
       if (!json.success) throw new Error(json.message);
-      toast.success("Saved");
+      toast.success(json.live ? "Saved — website updated" : "Saved — website will update in a minute or two");
       setEditing(null);
       load();
     } catch (err) {
@@ -694,7 +694,7 @@ export default function CaseStudiesAdmin() {
                   <Text rows={3} value={form.home.body} onChange={(v) => setF("home")({ ...form.home, body: v })} />
                 </Field>
                 <div style={s.grid3}>
-                  <div><MediaInput label="Picture" value={form.home.image} onChange={(v) => setF("home")({ ...form.home, image: v })} /></div>
+                  <div><MediaInput label="Picture (used only if there is no hero picture)" value={form.home.image} onChange={(v) => setF("home")({ ...form.home, image: v })} /></div>
                   <Field label="Button label"><Text value={form.home.ctaLabel} onChange={(v) => setF("home")({ ...form.home, ctaLabel: v })} /></Field>
                   <Field label="Order" hint="Lower comes first">
                     <Text value={form.home.order} onChange={(v) => setF("home")({ ...form.home, order: v })} />

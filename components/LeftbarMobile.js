@@ -15,6 +15,8 @@ const NAV = [
   { href: "/dashboard/admin/overtime",            icon: "bi-clock-history",       label: "Overtime"      },
   { href: "/dashboard/admin/deduction-waiver",    icon: "bi-shield-check-fill",   label: "Waivers"       },
   { href: "/dashboard/admin/holidays",            icon: "bi-calendar-event-fill", label: "Holidays"      },
+  { href: "/dashboard/website/careers",           icon: "bi-briefcase-fill",      label: "Careers"       },
+  { href: "/dashboard/website/positions",         icon: "bi-megaphone-fill",      label: "Job Positions" },
 ];
 
 const BOTTOM_TABS = [

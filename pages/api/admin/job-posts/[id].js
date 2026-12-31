@@ -30,6 +30,9 @@ export default async function handler(req, res) {
       if (doc.title !== existing.title) {
         doc.slug = await uniqueSlug(slugify(doc.title), existing._id);
       }
+      // The edit form does not send the position's place in the list, so an
+      // edit must not reset it.
+      if (req.body?.order === undefined) delete doc.order;
       Object.assign(existing, doc);
       await existing.save();
       return res.status(200).json({ success: true, data: existing });

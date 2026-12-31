@@ -2,6 +2,7 @@
 import dbConnect from "@/utils/dbConnect";
 import CaseStudy from "@/models/CaseStudy";
 import { adminGuard } from "@/utils/admin/adminAuthGuard";
+import { revalidateCaseStudy } from "@/utils/revalidateCaseStudy";
 import { sanitizeBody } from "./index";
 
 export default async function handler(req, res) {
@@ -48,14 +49,18 @@ export default async function handler(req, res) {
           });
         }
       }
+      // Both slugs: after a rename the old URL has to stop answering too.
+      const oldSlug = existing.slug;
       Object.assign(existing, doc);
       await existing.save();
-      return res.status(200).json({ success: true, data: existing });
+      const live = await revalidateCaseStudy(existing.slug, oldSlug);
+      return res.status(200).json({ success: true, data: existing, live });
     }
 
     if (req.method === "DELETE") {
       await existing.deleteOne();
-      return res.status(200).json({ success: true });
+      const live = await revalidateCaseStudy(existing.slug);
+      return res.status(200).json({ success: true, live });
     }
 
     return res.status(405).json({ success: false, message: "Method not allowed" });

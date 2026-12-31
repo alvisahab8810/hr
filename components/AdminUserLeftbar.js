@@ -20,7 +20,7 @@ const ALL_MODULES = [
   { key: "websiteHome",   label: "Website Home",     href: "/dashboard/website",                    icon: "bi-house-door-fill" },
   { key: "careers",       label: "Careers",          href: "/dashboard/website/careers",            icon: "bi-briefcase-fill" },
   { key: "positions",     label: "Job Positions",    href: "/dashboard/website/positions",          icon: "bi-megaphone-fill" },
-  { key: "pages",         label: "Landing Pages",    href: "/dashboard/website/pages",              icon: "bi-window-stack" },
+  { key: "pages",         label: "Web Pages",        href: "/dashboard/website/pages",              icon: "bi-window-stack" },
   { key: "faqs",          label: "FAQs",             href: "/dashboard/website/faqs",               icon: "bi-question-circle-fill" },
   { key: "caseStudies",   label: "Case Studies",     href: "/dashboard/website/case-studies",       icon: "bi-trophy-fill" },
   { key: "pageSeo",       label: "Pages SEO",        href: "/dashboard/website/page-seo",           icon: "bi-search" },

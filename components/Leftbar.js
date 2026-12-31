@@ -531,6 +531,20 @@ export default function Leftbar({ role = "admin" }) {
     },
     {
       type: "link",
+      href: "/dashboard/website/careers",
+      label: "Careers",
+      icon: "overtime",
+      biIcon: "bi-briefcase-fill",
+    },
+    {
+      type: "link",
+      href: "/dashboard/website/positions",
+      label: "Job Positions",
+      icon: "overtime",
+      biIcon: "bi-megaphone-fill",
+    },
+    {
+      type: "link",
       href: "/dashboard/admin/former-employees",
       label: "Former Employees",
       icon: "overtime",

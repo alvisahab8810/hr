@@ -201,7 +201,7 @@ export default pageSchema([
       headA: "Three People,",
       accent: "Three Reports.",
       ctaText: "Have a look",
-      ctaHref: "/our-work",
+      ctaHref: "/case-study",
       reports: [
         {
           who: "Your media buyer",

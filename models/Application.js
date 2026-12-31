@@ -9,6 +9,9 @@ const ApplicationSchema = new mongoose.Schema({
   portfolioLink: String,
   appliedPosition: String,
   resumePath: String,
+  // The one question the job post asks on its form, and what they wrote.
+  roleQuestion: String,
+  roleAnswer: String,
 
   
 }, { timestamps: true });

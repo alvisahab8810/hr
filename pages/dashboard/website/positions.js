@@ -8,7 +8,7 @@ import { useEffect, useState, useCallback, useMemo } from "react";
 import Head from "next/head";
 import toast, { Toaster } from "react-hot-toast";
 import Dashnav from "@/components/Dashnav";
-import WebsiteLeftbar from "@/components/WebsiteLeftbar";
+import SmartLeftbar from "@/components/SmartLeftbar";
 import LeftbarMobile from "@/components/LeftbarMobile";
 import RichFieldEditor from "@/components/RichFieldEditor";
 import { confirmDialog } from "../../../components/ConfirmDialog";
@@ -25,7 +25,61 @@ const EMPTY_FORM = {
   image: IMAGES[0].value,
   highlights: "", aboutUs: "", jobOverview: "",
   responsibilities: "", requiredQualifications: "", whatWeOffer: "", howToApply: "",
+  salary: "", lead: "", uspTitle: "", uspText: "",
+  portfolioLabel: "", portfolioHint: "", roleQuestion: "", rolePlural: "",
+  statFigure: "", statLabel: "", statText: "",
+  tasks: Array.from({ length: 6 }, () => ({ title: "", text: "" })),
+  fitPoints: "", notFitPoints: "", closingLine: "", teamPhoto: "",
 };
+
+// The Page Highlights fields that are one plain line each.
+const LINE_FIELDS = [
+  "salary", "lead", "uspTitle", "uspText", "portfolioLabel", "portfolioHint", "roleQuestion",
+  "rolePlural", "statFigure", "statLabel", "statText", "closingLine", "teamPhoto",
+];
+
+/* ── One photo: paste a path that is on the site, or upload a file ── */
+function PhotoInput({ value, onChange, websiteOrigin }) {
+  const [busy, setBusy] = useState(false);
+  const src = value ? (value.startsWith("/") ? websiteOrigin + value : value) : "";
+
+  // The same two rules pages/api/upload/page-media.js enforces.
+  const pick = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.type !== "image/webp") { toast.error("The photo has to be WebP"); return; }
+    if (file.size > 200 * 1024) { toast.error("The photo has to be under 200KB"); return; }
+    setBusy(true);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const r = await fetch("/api/upload/page-media", { method: "POST", body, credentials: "include" });
+      const d = await r.json();
+      if (!r.ok || !d.success) throw new Error(d.error || "The upload did not go through");
+      onChange(d.url);
+    } catch (err) { toast.error(err.message); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+      {src && (
+        <img src={src} alt="" style={{ width: 64, height: 40, objectFit: "cover", borderRadius: 8, flexShrink: 0 }} />
+      )}
+      <input className="jp-input" style={s.input} value={value} onChange={(e) => onChange(e.target.value)}
+        placeholder="/assets/… or upload" />
+      <label style={{
+        display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0, height: 40, padding: "0 14px",
+        border: "1px dashed #C7D2FE", borderRadius: 10, background: "#F8FAFF", color: "#6366F1",
+        fontSize: 12.5, fontWeight: 700, cursor: busy ? "default" : "pointer",
+      }}>
+        <i className="bi bi-upload" style={{ fontSize: 12 }} /> {busy ? "Uploading…" : "Upload"}
+        <input type="file" accept="image/webp" onChange={pick} disabled={busy} style={{ display: "none" }} />
+      </label>
+    </div>
+  );
+}
 
 /* ── Convert stored values (plain strings / legacy arrays) into editor HTML ── */
 const escapeHtml = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -99,6 +153,11 @@ export default function JobPositions({ websiteOrigin }) {
   const set     = (key) => (e) => setForm(f => ({ ...f, [key]: e.target.value }));
   const setRich = (key) => (html) => setForm(f => ({ ...f, [key]: html }));
 
+  const setTask = (i, key) => (e) => {
+    const { value } = e.target;
+    setForm(f => ({ ...f, tasks: f.tasks.map((t, n) => (n === i ? { ...t, [key]: value } : t)) }));
+  };
+
   const startCreate = () => { setForm(EMPTY_FORM); setEditingId(null); setView("form"); };
   const startEdit = (p) => {
     setForm({
@@ -113,6 +172,12 @@ export default function JobPositions({ websiteOrigin }) {
       requiredQualifications: toListHtml(p.requiredQualifications),
       whatWeOffer: toListHtml(p.whatWeOffer),
       howToApply: toParaHtml(p.howToApply),
+      ...Object.fromEntries(LINE_FIELDS.map((k) => [k, p[k] || ""])),
+      tasks: EMPTY_FORM.tasks.map((blank, i) => ({
+        title: p.tasks?.[i]?.title || blank.title, text: p.tasks?.[i]?.text || blank.text,
+      })),
+      fitPoints: (p.fitPoints || []).join("\n"),
+      notFitPoints: (p.notFitPoints || []).join("\n"),
     });
     setEditingId(p._id);
     setView("form");
@@ -193,7 +258,7 @@ export default function JobPositions({ websiteOrigin }) {
       <Toaster position="top-right" />
 
       <div className="main-nav">
-        <WebsiteLeftbar /><LeftbarMobile /><Dashnav />
+        <SmartLeftbar /><LeftbarMobile /><Dashnav />
 
         <section className="content home">
           <div className="block-header">
@@ -516,6 +581,116 @@ export default function JobPositions({ websiteOrigin }) {
                         <label style={s.fieldLabel}>How to Apply</label>
                         <RichFieldEditor value={form.howToApply} onChange={setRich("howToApply")} minHeight={100}
                           placeholder="Please submit your updated resume, a cover letter, and a portfolio…" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Page highlights — the short facts the redesigned page leads with */}
+                <div style={s.panel}>
+                  <div style={s.panelHead}>
+                    <div style={s.panelChip}><i className="bi bi-stars" style={{ fontSize: 14, color: "#6366F1" }} /></div>
+                    <div>
+                      <div style={s.panelTitle}>Page Highlights</div>
+                      <div style={s.panelSub}>Short lines at the top of the job page. All optional: empty ones are hidden, or filled from the Detail Page above</div>
+                    </div>
+                  </div>
+                  <div style={{ padding: 20, display: "grid", gap: 16 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                      <div style={s.field}>
+                        <label style={s.fieldLabel}>Salary</label>
+                        <input className="jp-input" style={s.input} placeholder="Rs 3 to 5 LPA" value={form.salary} onChange={set("salary")} />
+                      </div>
+                      <div style={s.field}>
+                        <label style={s.fieldLabel}>Role, plural</label>
+                        <input className="jp-input" style={s.input} placeholder="Content Writers" value={form.rolePlural} onChange={set("rolePlural")} />
+                      </div>
+                    </div>
+                    <div style={s.field}>
+                      <label style={s.fieldLabel}>What they own, and the result</label>
+                      <div style={s.fieldHint}>Max 20 words. Empty: the first line of Job Overview is used.</div>
+                      <input className="jp-input" style={s.input} placeholder="You own the words, and the leads they bring in." value={form.lead} onChange={set("lead")} />
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                      <div style={s.field}>
+                        <label style={s.fieldLabel}>Best thing about this role</label>
+                        <div style={s.fieldHint}>About 5 words, shown in bold.</div>
+                        <input className="jp-input" style={s.input} placeholder="Your words go live" value={form.uspTitle} onChange={set("uspTitle")} />
+                      </div>
+                      <div style={s.field}>
+                        <label style={s.fieldLabel}>Rest of that line</label>
+                        <div style={s.fieldHint}>One short line.</div>
+                        <input className="jp-input" style={s.input} placeholder="Blogs, ads and websites for real brands." value={form.uspText} onChange={set("uspText")} />
+                      </div>
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                      <div style={s.field}>
+                        <label style={s.fieldLabel}>Form: portfolio box name</label>
+                        <input className="jp-input" style={s.input} placeholder="Portfolio / LinkedIn" value={form.portfolioLabel} onChange={set("portfolioLabel")} />
+                      </div>
+                      <div style={s.field}>
+                        <label style={s.fieldLabel}>Form: portfolio box example</label>
+                        <input className="jp-input" style={s.input} placeholder="Drive folder, blog or LinkedIn" value={form.portfolioHint} onChange={set("portfolioHint")} />
+                      </div>
+                    </div>
+                    <div style={s.field}>
+                      <label style={s.fieldLabel}>Form: one question for this role</label>
+                      <div style={s.fieldHint}>Empty: the question box is not shown.</div>
+                      <input className="jp-input" style={s.input} placeholder="Which piece are you proudest of, and why?" value={form.roleQuestion} onChange={set("roleQuestion")} />
+                    </div>
+
+                    <div style={s.field}>
+                      <label style={s.fieldLabel}>The Role In 30 Seconds — 6 tasks</label>
+                      <div style={s.fieldHint}>Short name on the left, max 8 words on the right. All empty: the first 6 Key Responsibilities are used.</div>
+                      <div style={{ display: "grid", gap: 8 }}>
+                        {form.tasks.map((t, i) => (
+                          <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 8 }}>
+                            <input className="jp-input" style={s.input} placeholder={`Task ${i + 1}`} aria-label={`Task ${i + 1} name`}
+                              value={t.title} onChange={setTask(i, "title")} />
+                            <input className="jp-input" style={s.input} placeholder="Max 8 words" aria-label={`Task ${i + 1} line`}
+                              value={t.text} onChange={setTask(i, "text")} />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                      <div style={s.field}>
+                        <label style={s.fieldLabel}>You'll love it here if</label>
+                        <div style={s.fieldHint}>One point per line. Empty: What We Offer is shown here.</div>
+                        <textarea className="jp-input" rows={3} style={{ ...s.input, height: "auto", padding: "10px 12px", resize: "vertical" }}
+                          placeholder="You read more than you scroll" value={form.fitPoints} onChange={set("fitPoints")} />
+                      </div>
+                      <div style={s.field}>
+                        <label style={s.fieldLabel}>It's not for you if</label>
+                        <div style={s.fieldHint}>One point per line. "You want a fully remote role" is already there.</div>
+                        <textarea className="jp-input" rows={3} style={{ ...s.input, height: "auto", padding: "10px 12px", resize: "vertical" }}
+                          placeholder="You want one brand for years" value={form.notFitPoints} onChange={set("notFitPoints")} />
+                      </div>
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr 2fr", gap: 14 }}>
+                      <div style={s.field}>
+                        <label style={s.fieldLabel}>Third figure (optional)</label>
+                        <input className="jp-input" style={s.input} placeholder="1" value={form.statFigure} onChange={set("statFigure")} />
+                      </div>
+                      <div style={s.field}>
+                        <label style={s.fieldLabel}>What it is</label>
+                        <input className="jp-input" style={s.input} placeholder="voice you own per brand" value={form.statLabel} onChange={set("statLabel")} />
+                      </div>
+                      <div style={s.field}>
+                        <label style={s.fieldLabel}>Line under it</label>
+                        <input className="jp-input" style={s.input} placeholder="From the first draft to the final post." value={form.statText} onChange={set("statText")} />
+                      </div>
+                    </div>
+                    <div style={s.field}>
+                      <label style={s.fieldLabel}>Line in the orange band</label>
+                      <div style={s.fieldHint}>Max 6 words. Empty: the shared line is used.</div>
+                      <input className="jp-input" style={s.input} placeholder="Come write with us." value={form.closingLine} onChange={set("closingLine")} />
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                      <div style={s.field}>
+                        <label style={s.fieldLabel}>Photo of this team</label>
+                        <div style={s.fieldHint}>Shown under the steps. Empty: the Job page's shared photo.</div>
+                        <PhotoInput value={form.teamPhoto} onChange={(v) => setForm(f => ({ ...f, teamPhoto: v }))} websiteOrigin={websiteOrigin} />
                       </div>
                     </div>
                   </div>

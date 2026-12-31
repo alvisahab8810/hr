@@ -26,7 +26,8 @@ export function writeDept(k) {
   document.cookie = `${COOKIE}=${encodeURIComponent(k)}; path=/; max-age=31536000; samesite=lax`;
 }
 
-/* Which website menus each team sees. Everything the website sidebar carries is
+/* Which website menus each team sees. Careers and Job Positions are HR's work,
+   so they sit in the HR sidebar (components/Leftbar.js) instead. Everything the website sidebar carries is
    listed once, so nothing becomes unreachable from the hub. */
 export const WEBSITE_MENUS = {
   // Billing left Sales: an invoice, what it collects and the mails that chase
@@ -35,7 +36,7 @@ export const WEBSITE_MENUS = {
   // decides which menus each team is shown.
   finance: ["financeHome", "invoices", "invoiceSender", "clients", "reports", "settings"],
   sales: ["home", "leads", "leadProfile", "proposals", "clients", "brands", "salesTeam", "newsletter", "settings"],
-  marketing: ["home", "blogs", "pages", "leads", "newsletter", "reports", "faqs", "pageSeo", "caseStudies", "careers", "positions"],
+  marketing: ["home", "blogs", "pages", "leads", "newsletter", "reports", "faqs", "pageSeo", "caseStudies"],
 };
 
 /* A salesperson login is the Sales department, nothing else. There is no

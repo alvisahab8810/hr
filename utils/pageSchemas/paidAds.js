@@ -77,7 +77,7 @@ export default pageSchema([
           body: "lower cost per qualified enquiry in one season",
           client: "Tourwatchout",
           img: WORK + "img1-trim.png",
-          href: "/our-work",
+          href: "/case-study/tourwatchout",
         },
         {
           kicker: "Automotive · Car Care",
@@ -85,7 +85,7 @@ export default pageSchema([
           body: "cost per booked job, down from Rs 10,000",
           client: "Colomoto",
           img: WORK + "img2.png",
-          href: "/our-work",
+          href: "/case-study/colomoto",
         },
         {
           kicker: "Real Estate · NCR",
@@ -93,7 +93,7 @@ export default pageSchema([
           body: "lower cost per qualified site visit, same budget",
           client: "Rajpreet Infra",
           img: WORK + "img3.png",
-          href: "/our-work",
+          href: "/case-study/rajpreet-infra",
         },
         {
           kicker: "Skincare · Marketplace",
@@ -101,7 +101,7 @@ export default pageSchema([
           body: "return on marketplace ad spend",
           client: "Episoul",
           img: WORK + "img4.png",
-          href: "/our-work",
+          href: "/case-study/episoul",
         },
       ],
     },

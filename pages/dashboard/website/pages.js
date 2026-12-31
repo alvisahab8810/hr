@@ -461,7 +461,10 @@ function ContentEditor({ websiteOrigin, segment, onSegment, page }) {
       // screen opens on what is actually live.
       const [bands, head] = await Promise.all([
         fetch(api, { credentials: "include" }).then((r) => r.json()),
-        fetch(`/api/admin/page-seo/upsert?pageKey=${page.key}`, { credentials: "include" }).then((r) => r.json()),
+        // A shared layout (page.noSeo) has no head of its own to load.
+        page.noSeo
+          ? { success: false }
+          : fetch(`/api/admin/page-seo/upsert?pageKey=${page.key}`, { credentials: "include" }).then((r) => r.json()),
       ]);
       if (bands.success) setSections(bands.data.sections || []);
       if (head.success) {
@@ -603,7 +606,7 @@ function ContentEditor({ websiteOrigin, segment, onSegment, page }) {
       setDirty(false);
       // One button saves the whole page — the bands and the head together, so
       // nobody can leave a tab behind.
-      await saveSeo();
+      if (!page.noSeo) await saveSeo();
       toast.success(page.label + " saved — it is live");
     } catch (e) {
       toast.error(e.message || "Could not save it");
@@ -707,7 +710,7 @@ function ContentEditor({ websiteOrigin, segment, onSegment, page }) {
               {[
                 ["sections", "bi-layers-fill", "Page content", `${sections.length} sections`],
                 ["seo", "bi-search", "SEO & sharing", seo.noindex ? "noindex" : `${seoForm.schemas.filter((x) => x.content).length} schemas`],
-              ].map(([key, icon, label, note]) => (
+              ].filter(([key]) => key !== "seo" || !page.noSeo).map(([key, icon, label, note]) => (
                 <button key={key} onClick={() => setTab(key)} style={{
                   display: "flex", alignItems: "center", gap: 8, cursor: "pointer",
                   border: tab === key ? "1px solid #C7D2FE" : "1px solid #EEF0F7",
@@ -871,11 +874,20 @@ function ContentEditor({ websiteOrigin, segment, onSegment, page }) {
                 <span style={{ fontWeight: 800, fontSize: 13, color: "#0F172A" }}>Not in here</span>
               </div>
               <div style={{ padding: 18, fontSize: 12.5, color: "#64748B", fontWeight: 500, lineHeight: 1.7 }}>
-                The meta tags, schema and robots are on the <strong>SEO &amp; sharing</strong> tab above — the same
-                record <strong>Website → Pages SEO</strong> holds for this page, so editing it either side is
-                editing one thing. Case-study rails come from <strong>Website → Case studies</strong>, the blog rail
-                from <strong>Website → Blogs</strong>, and the questions in the FAQ band from{" "}
-                <strong>Website → FAQs</strong> unless you write this page&apos;s own in the band itself.
+                {page.noSeo ? (
+                  <>
+                    Each role&apos;s own details are under <strong>HR → Job Positions</strong>, and the questions
+                    are under <strong>Website → FAQs → Career</strong>.
+                  </>
+                ) : (
+                  <>
+                    The meta tags, schema and robots are on the <strong>SEO &amp; sharing</strong> tab above — the same
+                    record <strong>Website → Pages SEO</strong> holds for this page, so editing it either side is
+                    editing one thing. Case-study rails come from <strong>Website → Case studies</strong>, the blog rail
+                    from <strong>Website → Blogs</strong>, and the questions in the FAQ band from{" "}
+                    <strong>Website → FAQs</strong> unless you write this page&apos;s own in the band itself.
+                  </>
+                )}
               </div>
             </div>
 

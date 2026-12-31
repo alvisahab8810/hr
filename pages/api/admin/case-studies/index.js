@@ -10,6 +10,7 @@
 import dbConnect from "@/utils/dbConnect";
 import CaseStudy from "@/models/CaseStudy";
 import { adminGuard } from "@/utils/admin/adminAuthGuard";
+import { revalidateCaseStudy } from "@/utils/revalidateCaseStudy";
 
 const str = (v) => String(v ?? "").trim();
 const bool = (v) => v === true || v === "true";
@@ -222,7 +223,8 @@ export default async function handler(req, res) {
         });
       }
       const created = await CaseStudy.create(doc);
-      return res.status(201).json({ success: true, data: created });
+      const live = await revalidateCaseStudy(created.slug);
+      return res.status(201).json({ success: true, data: created, live });
     }
 
     return res.status(405).json({ success: false, message: "Method not allowed" });

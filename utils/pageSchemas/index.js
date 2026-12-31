@@ -16,6 +16,7 @@ import socialContent from "./socialContent";
 import paidAds from "./paidAds";
 import websiteAndCro from "./websiteAndCro";
 import analyticsAndTracking from "./analyticsAndTracking";
+import jobDetail from "./jobDetail";
 
 export const PAGE_CONTENT = [
   {
@@ -53,6 +54,13 @@ export const PAGE_CONTENT = [
     about: "The live /analytics-and-tracking page, band by band — every word, photo and figure in it.",
     seoPlaceholder: "Analytics & Tracking | Viralon",
     schema: analyticsAndTracking,
+  },
+  {
+    // One layout behind every /jobs/<role>, so it has no head of its own to edit.
+    key: "job-detail", label: "Job page", path: "/jobs", icon: "bi-person-workspace", noSeo: true,
+    about: "The words and photos every job page shares. Each role's own details are in HR → Job Positions.",
+    seoPlaceholder: "",
+    schema: jobDetail,
   },
 ];
 
