@@ -16,6 +16,7 @@ import dbConnect from "@/utils/dbConnect";
 import Query from "@/models/Query";
 import { LADDER, rungGone } from "@/utils/leadsMeta";
 import { buildLeadMail, sendLeadMail } from "@/utils/leadMail";
+import { flushTracking } from "@/utils/serverTracking";
 
 const LABEL = {
   invite: "Auto-reply",
@@ -268,6 +269,8 @@ function aim() {
 async function pass() {
   await runLeadAutomation().catch((e) => console.error("lead automation:", e?.message));
   aim();
+  // Signals for Meta that could not be delivered the first time.
+  await flushTracking();
 }
 
 // The clock outlives a code reload — the interval was started by the module

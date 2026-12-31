@@ -1,0 +1,28 @@
+# Google's tag server for viralon.in: one live container, one for previewing.
+# Goes on the VPS in /opt/viralon-sgtm, next to a .env holding one line:
+#   CONTAINER_CONFIG=<the long string from GTM, given by Ishan>
+# That .env never goes to GitHub.
+#
+# Nginx on the VPS already owns ports 80 and 443, so there is no caddy here:
+# both containers listen on this machine only and Nginx passes requests on.
+# If 8095 or 8096 is taken, change it here and in the nginx file.
+services:
+  gtm-tagging:
+    image: gcr.io/cloud-tagging-10302018/gtm-cloud-image:stable
+    restart: unless-stopped
+    environment:
+      CONTAINER_CONFIG: ${CONTAINER_CONFIG:?put CONTAINER_CONFIG in .env}
+      PREVIEW_SERVER_URL: https://data-preview.viralon.in
+      PORT: "8080"
+    ports:
+      - "127.0.0.1:8095:8080"
+
+  gtm-preview:
+    image: gcr.io/cloud-tagging-10302018/gtm-cloud-image:stable
+    restart: unless-stopped
+    environment:
+      CONTAINER_CONFIG: ${CONTAINER_CONFIG:?put CONTAINER_CONFIG in .env}
+      RUN_AS_PREVIEW_SERVER: "true"
+      PORT: "8080"
+    ports:
+      - "127.0.0.1:8096:8080"

@@ -11,6 +11,7 @@ import { ownsLead } from "@/utils/leadScope";
 import { salesId } from "@/utils/salesAuth";
 import { cleanItems, itemsTotal, itemsLabel } from "@/utils/proposalItems";
 import { advanceReceived } from "@/utils/leadWon";
+import { trackWon } from "@/utils/serverTracking";
 
 const FIELDS = [
   "svc", "amount", "term", "months", "advPct", "validTill", "owner", "notes",
@@ -154,7 +155,9 @@ export default async function handler(req, res) {
     // which is where the chasing for that payment belongs.
     if (b.status === "Accepted") {
       const paid = await advanceReceived(saved.leadId);
-      await Query.findOneAndUpdate(
+      // Comes back as it was before the write, so a win is only reported when
+      // this is what made it one.
+      const before = await Query.findOneAndUpdate(
         paid
           ? { _id: saved.leadId }
           : { _id: saved.leadId, stage: { $ne: "Won" }, status: { $nin: ["Lost", "Not qualified"] } },
@@ -168,7 +171,8 @@ export default async function handler(req, res) {
             },
           },
         }
-      ).catch(() => {});
+      ).lean().catch(() => null);
+      if (paid && before && before.stage !== "Won") await trackWon(before);
     }
 
     return res.status(200).json({

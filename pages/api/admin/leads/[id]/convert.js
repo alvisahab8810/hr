@@ -10,6 +10,7 @@ import Client from "@/models/clients/Client";
 import { adminGuard } from "@/utils/admin/adminAuthGuard";
 import { ownsLead } from "@/utils/leadScope";
 import { advanceReceived, WON_RULE } from "@/utils/leadWon";
+import { trackWon } from "@/utils/serverTracking";
 // The same CLT-0001 run the clients screen uses, so both roads number alike.
 import { createClient } from "@/utils/clientId";
 
@@ -68,6 +69,7 @@ export default async function handler(req, res) {
       $set: { clientId: client._id, convertedAt: new Date(), stage: "Won" },
       $push: { events: { at: new Date(), type: "client", text: `Converted to client ${client.clientId}` } },
     });
+    if (lead.stage !== "Won") await trackWon(lead);
 
     const { password: _drop, ...safe } = client;
     return res.status(201).json({ success: true, client: { ...safe, _id: String(safe._id) } });

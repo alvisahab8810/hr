@@ -9,6 +9,7 @@ import BookingSlot from "@/models/BookingSlot";
 import { adminGuard } from "@/utils/admin/adminAuthGuard";
 import { ownsLead } from "@/utils/leadScope";
 import { prettyDate, prettyTime } from "@/utils/leadMail";
+import { trackMeeting } from "@/utils/serverTracking";
 
 export default async function handler(req, res) {
   if (!adminGuard(req, res)) return;
@@ -112,6 +113,9 @@ export default async function handler(req, res) {
       },
       { new: true }
     ).lean();
+
+    // A first booking only; moving a call that was already fixed is not one.
+    if (!(lead.meetingDate && lead.meetingMode) && saved.stage !== "Won") await trackMeeting(saved);
 
     return res.status(200).json({ success: true, data: { ...saved, _id: String(saved._id) } });
   } catch (error) {

@@ -6,7 +6,7 @@ import Invoice from "@/models/Invoice";
 import Query from "@/models/Query";
 import { adminGuard } from "@/utils/admin/adminAuthGuard";
 import { ownsLead } from "@/utils/leadScope";
-import { winLeadOnPayment, unwinLeadIfUnpaid } from "@/utils/leadWon";
+import { winLeadOnPayment, unwinLeadIfUnpaid, saveDeal } from "@/utils/leadWon";
 
 const FIELDS = ["kind", "svc", "amount", "discPct", "discAmt", "gstPct", "issued", "due", "status", "paidOn", "method", "ref", "owner", "notes",
   "co", "contact", "em", "ph", "poRef", "billTo"];
@@ -49,6 +49,8 @@ export default async function handler(req, res) {
       if (!inv) return res.status(404).json({ success: false, message: "Invoice not found" });
       const amt = Math.round(Number(b.payment.amount || 0));
       if (!(amt > 0)) return res.status(400).json({ success: false, message: "Enter the amount that came in" });
+      const missing = await saveDeal(inv.leadId, b.deal);
+      if (missing) return res.status(400).json({ success: false, code: "DEAL_NEEDED", message: missing });
 
       const total = Math.round((inv.amount || 0) + ((inv.amount || 0) * (inv.gstPct || 0)) / 100);
       const paid = (inv.payments || []).reduce((n, p) => n + Number(p.amount || 0), 0) + amt;
@@ -84,6 +86,11 @@ export default async function handler(req, res) {
     if (b.editPayment || b.deletePayment) {
       const doc = await Invoice.findById(id);
       if (!doc) return res.status(404).json({ success: false, message: "Invoice not found" });
+
+      if (b.editPayment) {
+        const missing = await saveDeal(doc.leadId, b.deal);
+        if (missing) return res.status(400).json({ success: false, code: "DEAL_NEEDED", message: missing });
+      }
 
       const q = b.editPayment || b.deletePayment;
       const list = doc.payments || [];
@@ -173,6 +180,12 @@ export default async function handler(req, res) {
         success: true,
         data: { ...out, _id: String(out._id), leadId: String(out.leadId), proposalId: out.proposalId ? String(out.proposalId) : "" },
       });
+    }
+
+    // Marking it paid outright wins the lead too, so the same three are asked.
+    if (b.status === "Paid") {
+      const missing = await saveDeal(parent?.leadId, b.deal);
+      if (missing) return res.status(400).json({ success: false, code: "DEAL_NEEDED", message: missing });
     }
 
     const set = {};

@@ -38,7 +38,7 @@ export default async function handler(req, res) {
       const [invoices, proposals, leads, settings] = await Promise.all([
         Invoice.find(scope).sort({ createdAt: -1 }).lean(),
         Proposal.find(scope).select("co contact em ph svc amount term months advPct status leadId owner").lean(),
-        Query.find(own ? { salespersonId: mine } : {}).select("name businessName email phone").lean(),
+        Query.find(own ? { salespersonId: mine } : {}).select("name businessName email phone stage billing_type amount contract_months").lean(),
         getSettings(),
       ]);
       // What the sender will do next with each invoice, worked out here because

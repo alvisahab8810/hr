@@ -41,6 +41,18 @@ const querySchema = new mongoose.Schema(
       referrer:    { type: String, default: "" },
     },
 
+    // What server tracking needs later, caught at the moment of submit: the IP,
+    // the browser and the Facebook / GA ids exist only while they are on the site.
+    tracking: {
+      event_id:     { type: String, default: "" },
+      fbc:          { type: String, default: "" },
+      fbp:          { type: String, default: "" },
+      ga_client_id: { type: String, default: "" },
+      page_url:     { type: String, default: "" },
+      client_ip:    { type: String, default: "" },
+      user_agent:   { type: String, default: "" },
+    },
+
     /* ── CRM fields (filled in by the team, not by the website form) ───────── */
 
     // What the salesperson says about the lead, and the only thing they pick:
@@ -52,6 +64,16 @@ const querySchema = new mongoose.Schema(
     // never touches `status`: "" | Meeting booked | Consultation done |
     // Proposal sent | Negotiation | Won.
     stage: { type: String, default: "" },
+
+    // When a salesperson last changed `status`.
+    status_changed_at: { type: Date, default: null },
+
+    // The deal, asked once when the first payment is recorded. Rupees per month
+    // or per year without GST; the contract value sent to Meta is worked out of
+    // these three (viralon-payroll/utils/serverTracking.js).
+    billing_type:    { type: String, enum: ["", "monthly", "yearly"], default: "" },
+    amount:          { type: Number, default: null },
+    contract_months: { type: Number, default: null },
 
     // Extra detail the form doesn't ask for.
     city:      { type: String, default: "" },

@@ -624,7 +624,7 @@ export default function InvoicesPage() {
           <Modal title={`${meta.t} · ${invCode(live)}`} icon={meta.i}
                  wide={modal.panel === "edit" || modal.panel === "amounts"}
                  onClose={() => setModal(null)}>
-            <Panel which={modal.panel} i={live} busy={busy} patch={patch}
+            <Panel which={modal.panel} i={live} busy={busy} patch={patch} ask={dealToAsk(live, leads, proposals)}
                    mail={(markSent) => setModal({ type: "mail", inv: live, markSent })}
                    records={() => setModal({ type: "records", inv: live })}
                    pdf={() => setModal({ type: "pdf", inv: live })}
@@ -638,7 +638,7 @@ export default function InvoicesPage() {
         return (
           <Modal title={`Payment records · ${invCode(live)}`} icon="bi-journal-check" wide onClose={() => setModal(null)}>
             <PayRecords
-              i={live} busy={busy} patch={patch}
+              i={live} busy={busy} patch={patch} ask={dealToAsk(live, leads, proposals)}
               mail={(paymentId, final) => setModal({
                 type: "mail", inv: live, paymentId, back: true,
                 title: final ? "Send the final invoice" : "Send the part-paid invoice",
@@ -684,7 +684,7 @@ export default function InvoicesPage() {
 
 /* ── the panels behind the cells ────────────────────────────────────────── */
 
-function Panel({ which, i, busy, patch, go, pdf, mail, records }) {
+function Panel({ which, i, busy, patch, go, pdf, mail, records, ask }) {
   switch (which) {
     case "record":
       return (
@@ -739,7 +739,7 @@ function Panel({ which, i, busy, patch, go, pdf, mail, records }) {
     case "dates":
       return <Dates i={i} busy={busy} patch={patch} />;
     case "payment":
-      return <Payment i={i} busy={busy} patch={patch} mail={mail} records={records} />;
+      return <Payment i={i} busy={busy} patch={patch} mail={mail} records={records} ask={ask} />;
     case "owner":
       return <Owner i={i} busy={busy} patch={patch} />;
     default:
@@ -946,7 +946,57 @@ function Hold({ i, busy, patch }) {
   );
 }
 
-function Payment({ i, busy, patch, mail, records }) {
+/* The deal, asked once: the first payment is what wins a lead, and the contract
+   value is worked out of these three. Returns what to start the fields with
+   (read off the proposal where there is one), or null when there is nothing to
+   ask — the lead is already won, or its deal is on record. */
+function dealToAsk(i, leads, proposals) {
+  const l = leads.find((x) => String(x._id) === String(i.leadId));
+  if (!l || l.stage === "Won") return null;
+  if (l.billing_type && l.amount > 0 && l.contract_months > 0) return null;
+  const p = proposals.find((x) => String(x._id) === String(i.proposalId));
+  if (!p?.amount) return { billing_type: "", amount: "", contract_months: "" };
+  const months = p.term === "Retainer" ? Math.max(1, Number(p.months || 1)) : 1;
+  return { billing_type: "monthly", amount: String(Math.round(p.amount / months)), contract_months: String(months) };
+}
+
+const dealFilled = (d) => !!d.billing_type && Number(d.amount) > 0 && Number(d.contract_months) > 0;
+
+function DealFields({ d, setD }) {
+  const put = (k, v) => setD((x) => ({ ...x, [k]: v }));
+  const per = d.billing_type === "yearly" ? "year" : "month";
+  const value = Math.round(Number(d.amount || 0) * Number(d.contract_months || 0) / (d.billing_type === "yearly" ? 12 : 1));
+  return (
+    <div style={{ ...s.softBox, marginBottom: 12 }}>
+      <div style={{ fontSize: 12.5, fontWeight: 900, color: "#0F172A", marginBottom: 8 }}>
+        The deal — this first payment wins the lead
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
+        <Field label="Billing type *">
+          <select className="lp-in" style={s.input} value={d.billing_type} onChange={(e) => put("billing_type", e.target.value)}>
+            <option value="">—</option>
+            <option value="monthly">Monthly</option>
+            <option value="yearly">Yearly</option>
+          </select>
+        </Field>
+        <Field label={`Amount per ${per} (₹) *`} hint="Without GST.">
+          <input className="lp-in" style={s.input} inputMode="numeric" value={d.amount}
+                 onChange={(e) => put("amount", e.target.value.replace(/[^0-9]/g, ""))} />
+        </Field>
+        <Field label="Contract months *" hint="1 if there is no fixed contract.">
+          <input className="lp-in" style={s.input} inputMode="numeric" value={d.contract_months}
+                 onChange={(e) => put("contract_months", e.target.value.replace(/[^0-9]/g, "").slice(0, 3))} />
+        </Field>
+      </div>
+      {dealFilled(d) ? (
+        <div style={{ fontSize: 12, fontWeight: 700, color: "#0F8A54" }}>Total contract value: {inr(value)}</div>
+      ) : null}
+    </div>
+  );
+}
+
+function Payment({ i, busy, patch, mail, records, ask }) {
+  const [deal, setDeal] = useState(ask || {});
   const [f, setF] = useState({ method: i.method || "", ref: i.ref || "", paidOn: i.paidOn || todayStr(), amount: "" });
   const st = liveStatus(i);
   const m = statusMeta(st);
@@ -1018,6 +1068,7 @@ function Payment({ i, busy, patch, mail, records }) {
               </select>
             </Field>
           </div>
+          {ask ? <DealFields d={deal} setD={setDeal} /> : null}
           <Field label="Reference" hint="UTR, cheque number, whatever the bank shows.">
             <input className="lp-in" style={s.input} value={f.ref} onChange={(e) => setF((x) => ({ ...x, ref: e.target.value }))} />
           </Field>
@@ -1026,7 +1077,8 @@ function Payment({ i, busy, patch, mail, records }) {
               onClick={() => {
                 const amt = Number(f.amount || 0) || balance(i);
                 if (amt > balance(i)) return toast.error("That is more than the balance left");
-                patch(i._id, { payment: { amount: amt, on: f.paidOn, method: f.method, ref: f.ref } });
+                if (ask && !dealFilled(deal)) return toast.error("Fill in the billing type, amount and contract months");
+                patch(i._id, { payment: { amount: amt, on: f.paidOn, method: f.method, ref: f.ref }, ...(ask ? { deal } : {}) });
                 setF((x) => ({ ...x, amount: "" }));
               }}
               disabled={busy} style={{ ...s.primaryBtn, opacity: busy ? .5 : 1 }}>
@@ -1051,7 +1103,8 @@ function Payment({ i, busy, patch, mail, records }) {
    A record can be added, corrected or removed here, and the invoice as it
    stood at any one of them can be mailed straight from its row. */
 
-function PayRecords({ i, busy, patch, mail, preview }) {
+function PayRecords({ i, busy, patch, mail, preview, ask }) {
+  const [deal, setDeal] = useState(ask || {});
   const rows = i.payments || [];
   const total = grand(i), got = received(i), left = balance(i);
   const pct = total ? Math.min(100, Math.round((got / total) * 100)) : 0;
@@ -1080,9 +1133,10 @@ function PayRecords({ i, busy, patch, mail, preview }) {
     if (!(amt > 0)) return toast.error("Enter the amount that came in");
     const others = got - (editId ? Number(rows.find((r) => String(r._id) === editId)?.amount || 0) : 0);
     if (others + amt > total) return toast.error("That is more than the invoice total");
+    if (ask && !dealFilled(deal)) return toast.error("Fill in the billing type, amount and contract months");
     const out = editId
-      ? await patch(i._id, { editPayment: { _id: editId, amount: amt, on: f.on, method: f.method, ref: f.ref } })
-      : await patch(i._id, { payment: { amount: amt, on: f.on, method: f.method, ref: f.ref } });
+      ? await patch(i._id, { editPayment: { _id: editId, amount: amt, on: f.on, method: f.method, ref: f.ref }, ...(ask ? { deal } : {}) })
+      : await patch(i._id, { payment: { amount: amt, on: f.on, method: f.method, ref: f.ref }, ...(ask ? { deal } : {}) });
     if (out) reset();
   };
 
@@ -1206,6 +1260,8 @@ function PayRecords({ i, busy, patch, mail, preview }) {
             <input className="lp-in" style={s.input} value={f.ref} onChange={(e) => set("ref", e.target.value)} />
           </Field>
         </div>
+
+        {ask ? <DealFields d={deal} setD={setDeal} /> : null}
 
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <button onClick={save} disabled={busy} style={{ ...s.primaryBtn, opacity: busy ? .5 : 1 }}>

@@ -10,6 +10,7 @@ import { ownsLead } from "@/utils/leadScope";
 import { salesId } from "@/utils/salesAuth";
 import { buildLeadMail, sendLeadMail } from "@/utils/leadMail";
 import { advanceReceived, WON_RULE } from "@/utils/leadWon";
+import { trackQualified, trackMeeting } from "@/utils/serverTracking";
 
 // Anything not on this list can't be written from the browser.
 const PLAIN = [
@@ -115,7 +116,9 @@ export default async function handler(req, res) {
       delete set.stage;
 
       // Journey entries the UI shouldn't have to spell out every time.
-      if ("status" in set && set.status !== current.status) {
+      const statusMoved = "status" in set && set.status !== current.status;
+      if (statusMoved) {
+        set.status_changed_at = new Date();
         events.push({ at: new Date(), type: "status", text: `Status moved to “${set.status}”` });
       }
       if ("meetingDate" in set || "meetingMode" in set) {
@@ -182,6 +185,13 @@ export default async function handler(req, res) {
       if (events.length) update.$push = { events: { $each: events } };
 
       const saved = await Query.findByIdAndUpdate(id, update, { new: true }).lean();
+
+      // Meta hears about the two steps that matter here, once per lead. Moving
+      // a meeting that was already fixed is not a new booking.
+      if (statusMoved && saved.status === "Qualified") await trackQualified(saved);
+      const hadMeeting = !!(current.meetingDate && current.meetingMode);
+      if (!hadMeeting && saved.meetingDate && saved.meetingMode && saved.stage !== "Won") await trackMeeting(saved);
+
       return res.status(200).json({ success: true, data: { ...saved, _id: String(saved._id) } });
     }
 
