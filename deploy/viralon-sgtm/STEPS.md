@@ -15,8 +15,8 @@
 
 4. Nginx:
 
-       # copy nginx-viralon-sgtm.conf to /etc/nginx/sites-available/viralon-sgtm
-       ln -s /etc/nginx/sites-available/viralon-sgtm /etc/nginx/sites-enabled/
+       # AlmaLinux/CentOS keep site files in conf.d; Ubuntu uses sites-available + sites-enabled
+       cp nginx-viralon-sgtm.conf /etc/nginx/conf.d/viralon-sgtm.conf
        nginx -t && systemctl reload nginx
        certbot --nginx -d data.viralon.in -d data-preview.viralon.in
 

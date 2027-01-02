@@ -5,6 +5,7 @@ import Dashnav from "@/components/Dashnav";
 import SmartLeftbar from "@/components/SmartLeftbar";
 import LeftbarMobile from "@/components/LeftbarMobile";
 import { toast } from "react-toastify";
+import { isThirdSaturdayStr, absentWeight } from "@/utils/payroll/thirdSaturday";
 
 const MONTHS = [
   "January","February","March","April","May","June",
@@ -59,7 +60,11 @@ function getAbsentDates(attendanceRecords, month, year, joinDateStr, leaveDateMa
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const presentDates = new Set(attendanceRecords.map(a => a.date));
+  // Same test the salary engine makes: a record without a check-in is not
+  // attendance, unless it is a half day, which has its own line.
+  const presentDates = new Set(attendanceRecords
+    .filter(a => a.startTime || (a.isHalfDay && !isThirdSaturdayStr(a.date)))
+    .map(a => a.date));
   const absentDates = [];
   for (let d = 1; d <= daysInMonth; d++) {
     const dateObj = new Date(year, month, d);
@@ -68,6 +73,7 @@ function getAbsentDates(attendanceRecords, month, year, joinDateStr, leaveDateMa
     const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
     if (joinDateStr && dateStr < joinDateStr) continue; // before employment started
     if (holidayDates.includes(dateStr)) continue; // public holiday = paid, never absent
+    if (absentWeight(dateStr) === 0) continue; // a day that is not charged is not listed
     // An approved leave day is accounted for under the leave lines, not as an absence
     if (leaveDateMap[dateStr]?.status === "Approved") continue;
     if (!presentDates.has(dateStr)) absentDates.push(dateStr);
@@ -78,7 +84,7 @@ function getAbsentDates(attendanceRecords, month, year, joinDateStr, leaveDateMa
 // Compute half-day absent dates: attendance records with isHalfDay=true and no startTime
 function getHalfDayDates(attendanceRecords) {
   return attendanceRecords
-    .filter(a => a.isHalfDay && !a.startTime)
+    .filter(a => a.isHalfDay && !a.startTime && !isThirdSaturdayStr(a.date))
     .map(a => a.date)
     .sort();
 }
@@ -477,16 +483,24 @@ export default function AdminDeductionWaiver() {
                             });
 
                             const originalAbsentTotal = amount + existingWaived;
-                            const perAbsent = absentDates.length > 0 ? Math.round(originalAbsentTotal / absentDates.length) : 0;
-                            const coveredAbsentCount = perAbsent > 0 ? Math.min(Math.floor(existingWaived / perAbsent), absentDates.length) : 0;
+                            // A 3rd Saturday carries half the share of a normal day.
+                            const absentUnits = absentDates.reduce((s, d) => s + absentWeight(d), 0);
+                            const absentAmt   = d => absentUnits > 0 ? Math.round(originalAbsentTotal * absentWeight(d) / absentUnits) : 0;
+                            let absentAcc = 0;
+                            let coveredAbsentCount = 0;
+                            for (const d of absentDates) {
+                              absentAcc += absentAmt(d);
+                              if (absentAcc > existingWaived + 1) break;
+                              coveredAbsentCount++;
+                            }
+                            // Days this waiver really covers. Older records kept no
+                            // days, so those still fall back to the oldest-first guess.
+                            const waivedDates = waiver?.status === "Approved" && waiver.waivedDates?.length ? waiver.waivedDates : null;
                             // Waiving the last remaining instance uses the exact remaining amount
                             // (not the rounded per-day share) so N instance-waives always sum to
                             // the true total instead of falling short by a rupee or two.
-                            const isLastAbsentInstance = coveredAbsentCount === absentDates.length - 1;
-
-                            // Days this waiver really covers. Older records kept no
-// days, so those still fall back to the oldest-first guess.
-                            const waivedDates = waiver?.status === "Approved" && waiver.waivedDates?.length ? waiver.waivedDates : null;
+                            const isLastAbsentInstance = absentDates.length - 1 ===
+                              (waivedDates ? absentDates.filter(d => waivedDates.includes(d)).length : coveredAbsentCount);
 
                             const originalUnpaidTotal = amount + existingWaived;
                             const perUnpaid = unpaidLeaveDates.length > 0 ? Math.round(originalUnpaidTotal / unpaidLeaveDates.length) : 0;
@@ -517,6 +531,8 @@ export default function AdminDeductionWaiver() {
                                         const leaveBg   = leave?.status === "Approved" ? "#DCFCE7" : leave?.status === "Rejected" ? "#FEE2E2"  : "#FEF3C7";
                                         const isCovered = waivedDates ? waivedDates.includes(d) : i < coveredAbsentCount;
                                         const instProcKey = `inst_${empId}_absent_${d}`;
+                                        const dayAmt  = absentAmt(d);
+                                        const isThird = isThirdSaturdayStr(d);
                                         return (
                                           <div key={d} className="dw-detail-item" style={{ background: isCovered ? "#F0FDF4" : "#F8FAFC" }}>
                                             <i className="bi bi-calendar-x" style={{ color: isCovered ? "#15803D" : "#DC2626", fontSize: 12 }} />
@@ -530,25 +546,28 @@ export default function AdminDeductionWaiver() {
                                             ) : (
                                               <span style={{ color: "#9CA3AF" }}>— No check-in</span>
                                             )}
-                                            {perAbsent > 0 && <span style={{ marginLeft: "auto", color: isCovered ? "#9CA3AF" : "#DC2626", fontWeight: 700, textDecoration: isCovered ? "line-through" : "none", fontSize: 11 }}>−₹{fmt(perAbsent)}</span>}
+                                            {isThird && (
+                                              <span style={{ padding: "1px 8px", borderRadius: 20, fontSize: 10, fontWeight: 800, background: "#DBEAFE", color: "#1D4ED8" }}>3rd Saturday · Half day</span>
+                                            )}
+                                            {dayAmt > 0 && <span style={{ marginLeft: "auto", color: isCovered ? "#9CA3AF" : "#DC2626", fontWeight: 700, textDecoration: isCovered ? "line-through" : "none", fontSize: 11 }}>−₹{fmt(dayAmt)}</span>}
                                             {isCovered ? (
                                               <>
                                                 <span style={{ color: "#15803D", fontSize: 11, fontWeight: 700, display: "flex", alignItems: "center", gap: 3 }}><i className="bi bi-check-circle-fill" style={{ fontSize: 11 }} /> Waived</span>
                                                 <button className="dw-btn" disabled={!!processing} style={{ padding: "3px 9px", fontSize: 11, background: "#FEE2E2", color: "#B91C1C", border: "none", borderRadius: 6, fontWeight: 700 }}
-                                                  onClick={() => handleUnwaive({ ...undoArgs, waivedDate: d, instanceAmount: perAbsent })}>
+                                                  onClick={() => handleUnwaive({ ...undoArgs, waivedDate: d, instanceAmount: dayAmt })}>
                                                   <i className="bi bi-arrow-counterclockwise" style={{ fontSize: 10 }} /> Undo
                                                 </button>
                                               </>
                                             ) : (
                                               <button className="dw-btn override-btn" disabled={!!processing} style={{ padding: "3px 9px", fontSize: 11 }}
-                                                onClick={() => handleInstanceWaive({ ...instArgs, waivedDate: d, instanceAmount: isLastAbsentInstance ? amount : perAbsent })}>
+                                                onClick={() => handleInstanceWaive({ ...instArgs, waivedDate: d, instanceAmount: isLastAbsentInstance ? amount : dayAmt })}>
                                                 {processing === instProcKey ? <span className="spinner-border spinner-border-sm" style={{ width: 10, height: 10 }} /> : <><i className="bi bi-shield-check" style={{ fontSize: 10 }} /> Waive</>}
                                               </button>
                                             )}
                                           </div>
                                         );
                                       })}
-                                      <p className="dw-detail-note">* Excludes Sundays and public holidays</p>
+                                      <p className="dw-detail-note">* Excludes Sundays and public holidays{absentDates.some(isThirdSaturdayStr) ? " · 3rd Saturday is a half working day, so only half a day is deducted" : ""}</p>
                                     </div>
                                   )}
 

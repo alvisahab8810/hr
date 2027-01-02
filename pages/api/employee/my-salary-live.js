@@ -10,6 +10,7 @@ import Overtime from "@/models/employees/Overtime";
 import Holiday from "@/models/Holiday";
 import DeductionWaiverRequest from "@/models/employees/DeductionWaiverRequest";
 import { getEmployeeFromReq } from "@/utils/employees/getEmployeeFromReq";
+import { isThirdSaturdayStr, absentWeight } from "@/utils/payroll/thirdSaturday";
 
 // ── Policy (mirrors generate.js) ────────────────────────────────────────────
 const WORKING_HOURS_PER_DAY = 8;
@@ -21,16 +22,6 @@ function calcLatePenalty(n)  { return n * 250; }
 
 function isSundayStr(dk) {
   return new Date(dk + "T00:00:00").getDay() === 0;
-}
-
-function isThirdSaturdayStr(dk) {
-  const d = new Date(dk + "T00:00:00");
-  if (d.getDay() !== 6) return false;
-  let sat = 0;
-  for (let i = 1; i <= d.getDate(); i++) {
-    if (new Date(d.getFullYear(), d.getMonth(), i).getDay() === 6) sat++;
-  }
-  return sat === 3;
 }
 
 function buildMonthDates(year, month) {
@@ -226,10 +217,14 @@ export default async function handler(req, res) {
 
       if (holidayDates.has(dk)) { presentDays++; continue; }
 
-      // 3rd Saturday — company pays a full day for it, despite being a
-      // half-working-day, so it counts as a full present day, never deducted.
+      // 3rd Saturday — a half working day, paid in full to anyone who came in
+      // or is on leave. Missing it without leave costs half a day.
       if (isThirdSaturdayStr(dk)) {
-        presentDays += 1;
+        const excused = attMap[dk]?.startTime || paidLeaveDates.has(dk) || unpaidLeaveDates.has(dk);
+        const missed  = excused ? 0 : absentWeight(dk);
+        if (missed && unpaidHalfDayDates.has(dk)) { halfDayCount++; continue; }
+        absentDays  += missed;
+        presentDays += 1 - missed;
         continue;
       }
 

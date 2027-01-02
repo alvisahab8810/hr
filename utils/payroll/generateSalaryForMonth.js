@@ -21,7 +21,7 @@
 //    → Full month calculation (basicSalary × 1.0)
 //
 //  Working day = Mon–Sat, excluding Sundays, public holidays
-//  3rd Saturday = half day
+//  3rd Saturday = half day (missing it without leave = half a day's deduction)
 //  Per-day rate always = basicSalary / totalWorkingDaysInMonth (for fair deductions)
 //
 import Employee from "@/models/hr/Employee";
@@ -32,6 +32,9 @@ import SalaryReport from "@/models/hr/SalaryReport";
 import Overtime from "@/models/employees/Overtime";
 import Holiday from "@/models/Holiday";
 import DeductionWaiverRequest from "@/models/employees/DeductionWaiverRequest";
+import { isThirdSaturdayStr, absentWeight } from "@/utils/payroll/thirdSaturday";
+
+export { isThirdSaturdayStr };
 
 // ── Policy ─────────────────────────────────────────────────────────────────────
 const WORKING_HOURS_PER_DAY = 8;
@@ -46,16 +49,6 @@ function calcLatePenalty(lateCount) {
 
 export function isSundayStr(dk) {
   return new Date(dk + "T00:00:00").getDay() === 0;
-}
-
-export function isThirdSaturdayStr(dk) {
-  const d = new Date(dk + "T00:00:00");
-  if (d.getDay() !== 6) return false;
-  let satCount = 0;
-  for (let i = 1; i <= d.getDate(); i++) {
-    if (new Date(d.getFullYear(), d.getMonth(), i).getDay() === 6) satCount++;
-  }
-  return satCount === 3;
 }
 
 export function buildMonthDates(year, month) {
@@ -280,10 +273,14 @@ export async function generateSalaryForMonth(month, year) {
         continue;
       }
 
-      // 3rd Saturday — company pays a full day for it, despite being a
-      // half-working-day, so it counts as a full present day, never deducted.
+      // 3rd Saturday — a half working day, paid in full to anyone who came in
+      // or is on leave. Missing it without leave costs half a day.
       if (isThirdSaturdayStr(dk)) {
-        presentDays += 1;
+        const excused = attMap[dk]?.startTime || paidLeaveDates.has(dk) || unpaidLeaveDates.has(dk);
+        const missed  = excused ? 0 : absentWeight(dk);
+        if (missed && unpaidHalfDayDates.has(dk)) { halfDayCount++; continue; }
+        absentDays  += missed;
+        presentDays += 1 - missed;
         continue;
       }
 
