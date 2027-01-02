@@ -218,11 +218,11 @@ export default async function handler(req, res) {
       if (holidayDates.has(dk)) { presentDays++; continue; }
 
       // 3rd Saturday — a half working day, paid in full to anyone who came in
-      // or is on leave. Missing it without leave costs half a day.
+      // or is on leave. Missing it without leave costs a full day.
       if (isThirdSaturdayStr(dk)) {
         const excused = attMap[dk]?.startTime || paidLeaveDates.has(dk) || unpaidLeaveDates.has(dk);
         const missed  = excused ? 0 : absentWeight(dk);
-        if (missed && unpaidHalfDayDates.has(dk)) { halfDayCount++; continue; }
+        if (missed && (unpaidHalfDayDates.has(dk) || attMap[dk]?.isHalfDay)) { halfDayCount++; continue; }
         absentDays  += missed;
         presentDays += 1 - missed;
         continue;

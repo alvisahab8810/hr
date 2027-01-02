@@ -114,7 +114,8 @@ export default function CareerResponses() {
       "Applied Position": app.appliedPosition,
       "Role Question":    app.roleQuestion || "—",
       "Their Answer":     app.roleAnswer || "—",
-      "Resume Link":      app.resumePath || "—",
+      // A sheet needs the full address; opening it asks for the admin login.
+      "Resume Link":      app.resumePath ? new URL(app.resumePath, window.location.origin).href : "—",
       "Applied On":       new Date(app.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }),
     }));
     const worksheet = XLSX.utils.json_to_sheet(exportData);

@@ -63,7 +63,7 @@ function getAbsentDates(attendanceRecords, month, year, joinDateStr, leaveDateMa
   // Same test the salary engine makes: a record without a check-in is not
   // attendance, unless it is a half day, which has its own line.
   const presentDates = new Set(attendanceRecords
-    .filter(a => a.startTime || (a.isHalfDay && !isThirdSaturdayStr(a.date)))
+    .filter(a => a.startTime || a.isHalfDay)
     .map(a => a.date));
   const absentDates = [];
   for (let d = 1; d <= daysInMonth; d++) {
@@ -84,7 +84,7 @@ function getAbsentDates(attendanceRecords, month, year, joinDateStr, leaveDateMa
 // Compute half-day absent dates: attendance records with isHalfDay=true and no startTime
 function getHalfDayDates(attendanceRecords) {
   return attendanceRecords
-    .filter(a => a.isHalfDay && !a.startTime && !isThirdSaturdayStr(a.date))
+    .filter(a => a.isHalfDay && !a.startTime && absentWeight(a.date) > 0)
     .map(a => a.date)
     .sort();
 }
@@ -483,7 +483,7 @@ export default function AdminDeductionWaiver() {
                             });
 
                             const originalAbsentTotal = amount + existingWaived;
-                            // A 3rd Saturday carries half the share of a normal day.
+                            // Each listed day carries its own share of the total.
                             const absentUnits = absentDates.reduce((s, d) => s + absentWeight(d), 0);
                             const absentAmt   = d => absentUnits > 0 ? Math.round(originalAbsentTotal * absentWeight(d) / absentUnits) : 0;
                             let absentAcc = 0;
@@ -547,7 +547,7 @@ export default function AdminDeductionWaiver() {
                                               <span style={{ color: "#9CA3AF" }}>— No check-in</span>
                                             )}
                                             {isThird && (
-                                              <span style={{ padding: "1px 8px", borderRadius: 20, fontSize: 10, fontWeight: 800, background: "#DBEAFE", color: "#1D4ED8" }}>3rd Saturday · Half day</span>
+                                              <span style={{ padding: "1px 8px", borderRadius: 20, fontSize: 10, fontWeight: 800, background: "#DBEAFE", color: "#1D4ED8" }}>3rd Saturday · Full day cut</span>
                                             )}
                                             {dayAmt > 0 && <span style={{ marginLeft: "auto", color: isCovered ? "#9CA3AF" : "#DC2626", fontWeight: 700, textDecoration: isCovered ? "line-through" : "none", fontSize: 11 }}>−₹{fmt(dayAmt)}</span>}
                                             {isCovered ? (
@@ -567,7 +567,7 @@ export default function AdminDeductionWaiver() {
                                           </div>
                                         );
                                       })}
-                                      <p className="dw-detail-note">* Excludes Sundays and public holidays{absentDates.some(isThirdSaturdayStr) ? " · 3rd Saturday is a half working day, so only half a day is deducted" : ""}</p>
+                                      <p className="dw-detail-note">* Excludes Sundays and public holidays{absentDates.some(isThirdSaturdayStr) ? " · Missing the 3rd Saturday without leave costs a full day" : ""}</p>
                                     </div>
                                   )}
 

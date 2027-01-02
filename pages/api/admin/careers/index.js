@@ -2,23 +2,19 @@
 // website's careers page (viralon-new writes them into the shared Mongo
 // "applications" collection via its /api/careers/apply).
 //
-// Resume files live on the WEBSITE's disk (viralon-new /public/uploads), not
-// here — so relative resumePath values ("/uploads/<file>") are rewritten to
-// absolute URLs at the website's origin, same pattern as legacy blog images.
-//
-// DOMAIN PLAN: the website currently deploys at admin.viralon.in (temporary
-// subdomain); once it moves to the prime domain, flip the default below to
-// "https://viralon.in". Local dev: set WEBSITE_ORIGIN=http://localhost:3000.
+// Resume files live on the WEBSITE's disk (viralon-new /public/uploads), and the
+// website no longer serves them to anyone. Each stored path is therefore
+// rewritten to ./resume.js, which reads the file behind this admin login.
 import dbConnect from "@/utils/dbConnect";
 import Application from "@/models/Application";
 import { adminGuard } from "@/utils/admin/adminAuthGuard";
 
-const WEBSITE_ORIGIN = (process.env.WEBSITE_ORIGIN || "https://admin.viralon.in").replace(/\/+$/, "");
-
-function normalizeResumePath(p) {
+function resumeLink(a) {
+  const p = a.resumePath;
   if (typeof p !== "string" || !p) return p;
-  if (/^https?:\/\//i.test(p)) return p;
-  return `${WEBSITE_ORIGIN}${p.startsWith("/") ? "" : "/"}${p}`;
+  // A link to somewhere else (Drive, a portfolio) stays as it is.
+  if (/^https?:\/\//i.test(p) && !p.includes("/uploads/")) return p;
+  return `/api/admin/careers/resume?id=${a._id}`;
 }
 
 export default async function handler(req, res) {
@@ -34,7 +30,7 @@ export default async function handler(req, res) {
     const data = applications.map(a => ({
       ...a,
       id: a._id,
-      resumePath: normalizeResumePath(a.resumePath),
+      resumePath: resumeLink(a),
     }));
     return res.status(200).json({ success: true, data });
   } catch (error) {

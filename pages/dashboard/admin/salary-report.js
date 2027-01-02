@@ -833,7 +833,7 @@ export default function SalaryReport() {
                   <i className="bi bi-info-circle me-1"></i>Deduction policy:
                 </strong>
                 {" "}Sundays = Week Off ·
-                {" "}3rd Saturday = Half Day (absent = half-day deduction) ·
+                {" "}3rd Saturday = Half Day (absent = full-day deduction) ·
                 {" "}Public Holidays = Paid (no deduction) ·
                 {" "}Late after 10:10 AM: 1–2 free, 3 = ₹500, 4–5 = ₹1,500, 6–9 = ₹3,500, 10+ = ₹5,000 ·
                 {" "}Paid leave = no deduction · Unpaid/Sandwich leave = per-day deduction ·

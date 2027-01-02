@@ -21,7 +21,7 @@
 //    → Full month calculation (basicSalary × 1.0)
 //
 //  Working day = Mon–Sat, excluding Sundays, public holidays
-//  3rd Saturday = half day (missing it without leave = half a day's deduction)
+//  3rd Saturday = half day (missing it without leave = a full day's deduction)
 //  Per-day rate always = basicSalary / totalWorkingDaysInMonth (for fair deductions)
 //
 import Employee from "@/models/hr/Employee";
@@ -274,11 +274,11 @@ export async function generateSalaryForMonth(month, year) {
       }
 
       // 3rd Saturday — a half working day, paid in full to anyone who came in
-      // or is on leave. Missing it without leave costs half a day.
+      // or is on leave. Missing it without leave costs a full day.
       if (isThirdSaturdayStr(dk)) {
         const excused = attMap[dk]?.startTime || paidLeaveDates.has(dk) || unpaidLeaveDates.has(dk);
         const missed  = excused ? 0 : absentWeight(dk);
-        if (missed && unpaidHalfDayDates.has(dk)) { halfDayCount++; continue; }
+        if (missed && (unpaidHalfDayDates.has(dk) || attMap[dk]?.isHalfDay)) { halfDayCount++; continue; }
         absentDays  += missed;
         presentDays += 1 - missed;
         continue;
