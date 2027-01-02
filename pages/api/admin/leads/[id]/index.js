@@ -67,6 +67,10 @@ export default async function handler(req, res) {
         }
         set[k] = b[k];
       });
+      if ("testLead" in b) set.testLead = b.testLead === true;
+      // The edit form sends every field back. A status nobody touched is not a
+      // change, and an old lead still saved as "Won" must not be refused for it.
+      if (set.status === current.status) delete set.status;
 
       if (set.email && !/^\S+@\S+\.\S+$/.test(set.email)) {
         return res.status(400).json({ success: false, message: "That email doesn't look right" });
@@ -173,6 +177,12 @@ export default async function handler(req, res) {
       }
       if ("matSent" in set && set.matSent && !current.matSent) {
         events.push({ at: new Date(), type: "material", text: "Material pack marked as sent" });
+      }
+      if ("testLead" in set && set.testLead !== !!current.testLead) {
+        events.push({
+          at: new Date(), type: "note",
+          text: set.testLead ? "Marked as a test lead — nothing goes to Meta" : "No longer a test lead",
+        });
       }
       if ("score" in set && set.score !== current.score && set.score !== null) {
         events.push({ at: new Date(), type: "score", text: `Scored ${set.score}/10` });

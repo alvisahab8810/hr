@@ -75,6 +75,10 @@ const querySchema = new mongoose.Schema(
     amount:          { type: Number, default: null },
     contract_months: { type: Number, default: null },
 
+    // Ticked by the team when they are only trying the CRM out. Nothing about
+    // a test lead is sent to Meta (viralon-payroll/utils/serverTracking.js).
+    testLead: { type: Boolean, default: false },
+
     // Extra detail the form doesn't ask for.
     city:      { type: String, default: "" },
     industry:  { type: String, default: "" },

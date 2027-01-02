@@ -112,6 +112,26 @@ function Modal({ title, icon, wide, onClose, children, footer }) {
 
 /* ───────────────────────────── add / edit a lead ───────────────────────── */
 
+/* Ticked while the team is only trying the CRM out. */
+function TestLeadBox({ checked, onChange }) {
+  return (
+    <label style={{
+      display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 12px", marginTop: 14,
+      borderRadius: 10, cursor: "pointer",
+      border: `1px solid ${checked ? "#FCD34D" : "#E2E8F0"}`, background: checked ? "#FFFBEB" : "#F8FAFC",
+    }}>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)}
+             style={{ width: 16, height: 16, marginTop: 1, flexShrink: 0, cursor: "pointer" }} />
+      <span>
+        <span style={{ display: "block", fontSize: 12.5, fontWeight: 800, color: "#0F172A" }}>Test lead</span>
+        <span style={{ display: "block", fontSize: 11, color: "#64748B", fontWeight: 600, marginTop: 2 }}>
+          Tick this before changing anything else. Nothing about this lead is sent to Meta.
+        </span>
+      </span>
+    </label>
+  );
+}
+
 function LeadForm({ initial, owners, fields, busy, isSales, onSave, onCancel }) {
   // The picklists come from Settings; the built-in lists are the fallback.
   const industryList = useList("industries", INDUSTRIES);
@@ -135,6 +155,7 @@ function LeadForm({ initial, owners, fields, busy, isSales, onSave, onCancel }) 
     website: initial?.website || "",
     instagram: initial?.instagram || "",
     notes: initial?.notes || "",
+    testLead: !!initial?.testLead,
     meetingMode: initial?.meetingMode || "",
     meetingDate: initial?.meetingDate || "",
     meetingTime: initial?.meetingTime || "",
@@ -157,6 +178,7 @@ function LeadForm({ initial, owners, fields, busy, isSales, onSave, onCancel }) 
 
   return (
     <>
+      <TestLeadBox checked={f.testLead} onChange={(v) => set("testLead", v)} />
       <div style={s.formSection}>Contact</div>
       <div style={s.grid2}>
         <Field label="Name *">
@@ -218,6 +240,8 @@ function LeadForm({ initial, owners, fields, busy, isSales, onSave, onCancel }) 
         )}
         <Field label="Status">
           <select className="lp-in" style={s.input} value={f.status} onChange={(e) => set("status", e.target.value)}>
+            {/* An old lead can still carry a status that is no longer offered. */}
+            {!statusOptions().includes(f.status) && <option value={f.status}>{statusOf(f)}</option>}
             {statusOptions().map((k) => <option key={k} value={k}>{k}</option>)}
           </select>
         </Field>
@@ -1474,7 +1498,12 @@ export default function LeadsPage() {
               <div style={{ fontSize: 13, fontWeight: 800, color: "#0F172A", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {l.name || "—"}
               </div>
-              <div style={{ fontSize: 10.5, color: "#94A3B8", fontWeight: 600 }}>{daysAgo(l.createdAt)}</div>
+              <div style={{ fontSize: 10.5, color: "#94A3B8", fontWeight: 600 }}>
+                {l.testLead ? (
+                  <span style={{ background: "#FEF3C7", color: "#92400E", fontWeight: 800, borderRadius: 5, padding: "1px 6px", marginRight: 5 }}>Test</span>
+                ) : null}
+                {daysAgo(l.createdAt)}
+              </div>
             </span>
           </div>
         );
@@ -1772,6 +1801,7 @@ export default function LeadsPage() {
               {kv("Came in", fmtDT(l.createdAt))}
               {kv("Form", l.formType)}
             </div>
+            <TestLeadBox checked={!!l.testLead} onChange={(v) => patch(l._id, { testLead: v })} />
             <div style={{ ...s.expHead, marginTop: 16 }}><i className="bi bi-journal-text" style={s.expIcon} /> Notes</div>
             <NoteBox lead={l} onSave={(v) => patch(l._id, { notes: v }, true)} />
             <div style={{ display: "flex", gap: 6, marginTop: 12, flexWrap: "wrap" }}>

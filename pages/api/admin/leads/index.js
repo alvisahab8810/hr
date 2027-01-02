@@ -100,6 +100,7 @@ export default async function handler(req, res) {
         website: b.website || "",
         instagram: b.instagram || "",
         notes: b.notes || "",
+        testLead: b.testLead === true,
         // A salesperson can only raise a lead onto their own name.
         salespersonId: salesId(req) || b.salespersonId || null,
         source: {

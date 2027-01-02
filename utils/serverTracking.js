@@ -11,11 +11,15 @@
 // GTM_PREVIEW_HEADER while testing. Until the secret is set nothing is sent;
 // events wait as pending for up to three days.
 //
+// A lead ticked "Test lead" sends nothing: no event is written for it, and one
+// still waiting when the box is ticked is thrown away instead of sent.
+//
 // Nothing in here throws: a tracking error must never stop a status or a
 // payment from being saved.
 import crypto from "crypto";
 import dbConnect from "@/utils/dbConnect";
 import TrackingEvent from "@/models/TrackingEvent";
+import Query from "@/models/Query";
 
 // Meta records the time an event arrives, so an old one would land on the
 // wrong day. Past this it is dropped.
@@ -50,6 +54,9 @@ function leadParams(lead) {
   return Object.fromEntries(Object.entries(all).filter(([, v]) => v));
 }
 
+/* Asked of the database each time, so a box ticked a second ago counts. */
+const isTestLead = (leadId) => Query.exists({ _id: leadId, testLead: true });
+
 /* Take one waiting event and send it. The claim pushes nextTryAt forward in the
    same write, so two passes can never send the same event at once. */
 async function sendOne(filter) {
@@ -62,6 +69,10 @@ async function sendOne(filter) {
     { new: true, sort: { createdAt: 1 } }
   ).lean();
   if (!ev) return null;
+  if (await isTestLead(ev.leadId)) {
+    await TrackingEvent.deleteOne({ _id: ev._id });
+    return ev;
+  }
 
   try {
     const headers = { "Content-Type": "application/json" };
@@ -111,6 +122,7 @@ export async function flushTracking(limit = 20) {
    Only the write is awaited, so nothing is lost if the tag server is away. */
 async function queue(lead, name, prefix, extra = {}) {
   try {
+    if (await isTestLead(lead._id)) return;
     const id = String(lead._id);
     const ev = await TrackingEvent.create({
       eventId: `${prefix}_${id}`,
